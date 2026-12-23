@@ -1,0 +1,25 @@
+## Interface: 120107
+## Title: Dovetail
+## Author: consecrated-hammer
+## Version: 0.1.0
+## X-ReleaseDate: 2026-12-23
+## Notes: Docks a collapsible quest list under Zygor's guide window.
+## X-Curse-Project-ID: 1896335
+## X-CurseForge: https://www.curseforge.com/wow/addons/dovetail
+## X-License: GPL-3.0
+## X-Website: https://github.com/consecrated-hammer/Dovetail
+## X-Dovetail-World-Quests: 1
+## Dependencies: ZygorGuidesViewer
+## SavedVariables: DovetailDB
+## LoadSavedVariablesFirst: 1
+## IconTexture: Interface\AddOns\Dovetail\Textures\Dovetail
+
+Libs\HammerCore\HammerCore.xml
+Core.lua
+Quests.lua
+Others.lua
+Items.lua
+Clicks.lua
+Dock.lua
+Options.lua
+Setup.lua

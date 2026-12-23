@@ -1,0 +1,41 @@
+name: Lint
+
+# WoW runs Lua 5.1, so that is what the syntax check must use. luac -p catches
+# the whole class of typo that otherwise only shows up as a broken addon in game.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  luac:
+    runs-on: ubuntu-latest
+    container: nickblah/lua:5.1-luarocks
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Lua 5.1 syntax
+        run: |
+          find . -name '*.lua' -not -path './.git/*' -print0 \
+            | xargs -0 -n1 luac -p
+
+      - name: Run tests
+        run: for toc in Dovetail.toc Dovetail_Camelot.toc; do lua tests/test_dovetail.lua "$toc" || exit 1; done
+
+  hammercore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: addon
+      - uses: actions/checkout@v4
+        with:
+          repository: consecrated-hammer/HammerCore
+          path: hammercore
+          fetch-depth: 0
+      - name: Vendored HammerCore matches its pinned commit
+        run: python3 hammercore/tools/check.py addon
+      - name: Each TOC loads exactly the addon's Lua files
+        run: python3 hammercore/tools/toc_check.py addon
+      - name: What's new covers every release
+        run: python3 hammercore/tools/whatsnew_check.py addon

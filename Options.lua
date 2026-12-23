@@ -1,0 +1,147 @@
+local _, ns = ...
+local HC = ns.HammerCore
+local UI = HC.UI
+
+local function get(key) return function() return ns.db[key] end end
+local function set(key) return function(value) ns.db[key] = value; ns.Refresh() end end
+local function check(panel, y, label, hint, key)
+    local row, nextY = UI.Check(panel, label, hint, y, get(key), set(key))
+    return nextY, row
+end
+local function choice(panel, y, label, hint, key, values, labels)
+    local row, nextY, button = UI.Dropdown(panel, label, hint, y, values, labels, get(key), set(key))
+    return nextY, row, button
+end
+local function slider(panel, y, label, hint, key, low, high, step)
+    local row, nextY = UI.Slider(panel, label, hint, y, low, high, step, get(key), set(key),
+        function(value) return value < 100 and ("%d px"):format(value) or tostring(value) end) -- the box fits five characters
+    return nextY, row
+end
+local function questLimit(value)
+    return value == 0 and "All" or tostring(value)
+end
+
+-- Greys a setting out while the one it relies on is off. Its hint still shows.
+local function needs(panel, key, row, button)
+    local switch, title = rawget(row, "hcCheckbox"), rawget(row, "Title")
+    local controls = { switch or rawget(row, "hcSlider") or button, rawget(row, "hcValueBox") }
+    if controls[1].SetMotionScriptsWhileDisabled then controls[1]:SetMotionScriptsWhileDisabled(true) end
+    local function apply()
+        local on = ns.db[key] and true or false
+        if title then title:SetAlpha(on and 1 or 0.4) end
+        for _, control in ipairs(controls) do
+            control:SetEnabled(on)
+            if control ~= switch then control:SetAlpha(on and 1 or 0.4) end -- a switch dims itself
+        end
+    end
+    UI.OnRefresh(panel, apply)
+    apply()
+end
+
+local function reset(panel, y, name, keys)
+    local _, nextY = UI.PageReset(panel, y, function()
+        for _, key in ipairs(keys) do ns.db[key] = ns.DEFAULTS[key] end
+        ns.Refresh()
+    end, "Reset " .. name)
+    return nextY
+end
+
+HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits and when it shows." }, function(panel, y)
+    _, y = UI.Header(panel, "Show", y)
+    y = check(panel, y, "Quest list", "Show the list on Zygor's window.", "enabled")
+    y = check(panel, y, "Hide Blizzard's quest list", "Only while this one shows.", "hideBlizzard")
+    _, y = UI.Check(panel, "Hide with Zygor", "Off keeps the list up when Zygor's window closes.", y,
+        function() return ns.db.zygorHidden == "hide" end,
+        function(on) ns.db.zygorHidden = on and "hide" or "stay"; ns.Refresh() end)
+    y = check(panel, y, "Hide when empty", "No quests, no window.", "hideEmpty")
+    _, y = UI.Header(panel, "Position and size", y)
+    y = choice(panel, y, "Position", "Auto swaps sides when there's no room.", "side",
+        { "auto", "below", "above" }, { "Auto", "Below", "Above" })
+    y = slider(panel, y, "Gap", "Space between the two windows.", "gap", 0, 20, 1)
+    y = slider(panel, y, "Height", "The tallest it gets, in pixels.", "maxHeight", ns.MIN_HEIGHT, ns.MAX_HEIGHT, 10)
+    y = check(panel, y, "Fixed height", "Off shrinks to fit the quests.", "fixedHeight")
+    y = check(panel, y, "Drag to resize", "Drag the outer edge, or the corner for width too.", "dragHeight")
+    _, y = UI.Header(panel, "Collapse automatically", y)
+    y = check(panel, y, "In combat", "Opens again afterwards.", "foldCombat")
+    y = check(panel, y, "In dungeons", "Opens again when you leave.", "foldDungeon")
+    y = check(panel, y, "In raids", "Opens again when you leave.", "foldRaid")
+    return reset(panel, y, "window", { "enabled", "hideBlizzard", "zygorHidden", "hideEmpty", "side", "gap", "maxHeight",
+        "fixedHeight", "dragHeight", "foldCombat", "foldDungeon", "foldRaid" })
+end)
+
+local function listTab(panel, y)
+    local row
+    _, y = UI.Header(panel, "Filters", y)
+    _, y = UI.Check(panel, "Only tracked quests", "Off shows the whole log.", y,
+        function() return ns.db.show == "tracked" end,
+        function(on) ns.db.show = on and "tracked" or "all"; ns.Refresh() end)
+    y = check(panel, y, "Only this zone", "Pinned, focused, guide and world quests stay.", "zoneOnly")
+    y = check(panel, y, "Only guide quests", "Quests in Zygor's current step.", "guideOnly")
+    y = check(panel, y, "Hide low-level quests", "The grey ones.", "hideLow")
+    _, y = UI.Slider(panel, "Quests shown", "The most to list at once.", y, 0, 35, 1,
+        get("maxQuests"), set("maxQuests"), questLimit)
+    y = check(panel, y, "Filter bar", "Quick filters under the list's header.", "filterBar")
+    _, y = UI.Header(panel, "Order", y)
+    y = choice(panel, y, "Sort by", "Order inside each group.", "sort",
+        { "tracked", "level", "name", "distance" }, { "Tracked order", "Level", "Name", "Nearest" })
+    y = check(panel, y, "Guide quests first", "Quests in Zygor's current step.", "guideFirst")
+    y = check(panel, y, "Group by zone", "Zone headings that collapse.", "groupByZone")
+    y, row = check(panel, y, "Current zone first", "Needs Group by zone.", "currentZoneFirst")
+    needs(panel, "groupByZone", row)
+    y = check(panel, y, "Needs attention group", "Timers, pop-ups and quest-starting items.", "attention")
+    if ns.TASKS then
+        _, y = UI.Header(panel, "World", y)
+        y = check(panel, y, "World quests", "Nearby ones, and any you track.", "worldQuests")
+        local button
+        y, row, button = choice(panel, y, "Time left", "On world quests.", "worldTime",
+            { "soon", "always", "never" }, { "Last 15 minutes", "Always", "Never" })
+        needs(panel, "worldQuests", row, button)
+        y = check(panel, y, "Bonus objectives", "Nearby ones. Scenarios keep Blizzard's list.", "bonusObjectives")
+    end
+    return reset(panel, y, "list", { "show", "zoneOnly", "guideOnly", "hideLow", "maxQuests", "filterBar", "sort",
+        "guideFirst", "groupByZone", "currentZoneFirst", "attention", "worldQuests", "worldTime", "bonusObjectives" })
+end
+
+local function displayTab(panel, y)
+    local row
+    _, y = UI.Header(panel, "Text", y)
+    y = choice(panel, y, "Text size", "Zygor's size, or your own.", "textSize",
+        { 0, 8, 9, 10, 11, 12, 13, 14, 15, 16 },
+        { "Match Zygor", "8", "9", "10", "11", "12", "13", "14", "15", "16" })
+    y = check(panel, y, "Quest level", "Level before the title.", "showLevel")
+    y = check(panel, y, "Difficulty colours", "Colour titles by difficulty.", "difficultyColour")
+    y = check(panel, y, "Progress colours", "Colour objectives by progress.", "progressColour")
+    y = check(panel, y, "Hide finished objectives", "Within unfinished quests.", "hideFinished")
+    y = check(panel, y, "Ready count", "Quests to hand in, before the total.", "readyCount")
+    _, y = UI.Header(panel, "Markers", y)
+    y = check(panel, y, "Quest icons", "Click one to focus its quest.", "icons")
+    y, row = slider(panel, y, "Icon size", "20 matches Blizzard's list. Needs Quest icons.", "iconSize", 12, 32, 1)
+    needs(panel, "icons", row)
+    y = check(panel, y, "Highlight guide quests", "Tint quests in Zygor's current step.", "guideMark")
+    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "progressColour", "hideFinished",
+        "readyCount", "icons", "iconSize", "guideMark" })
+end
+
+local function mouseTab(panel, y)
+    local row, button
+    _, y = UI.Header(panel, "Clicks", y)
+    y = choice(panel, y, "Left-click", "What clicking a quest does.", "leftClick",
+        { "focus", "log", "fold" }, { "Focus", "Open quest log", "Collapse" })
+    y = choice(panel, y, "Right-click", "Shift-right-click does the other.", "rightClick",
+        { "log", "menu" }, { "Open quest log", "Quest menu" })
+    y = check(panel, y, "Tooltips", "Details on hover.", "tooltips")
+    _, y = UI.Header(panel, "Quest items", y)
+    y = check(panel, y, "Item buttons", "Usable quest items beside the list.", "items")
+    y, row, button = choice(panel, y, "Side", "Which side of the list they sit on. Needs Item buttons.", "itemSide",
+        { "auto", "left", "right" }, { "Auto", "Left", "Right" })
+    needs(panel, "items", row, button)
+    y, row = slider(panel, y, "Item size", "Needs Item buttons.", "itemSize", 16, 48, 1)
+    needs(panel, "items", row)
+    return reset(panel, y, "clicks and items", { "leftClick", "rightClick", "tooltips", "items", "itemSide", "itemSize" })
+end
+
+HC.Settings:NewPage({ name = "Quests", description = "What the list shows and how it looks.", tabs = {
+    { name = "List", build = listTab },
+    { name = "Display", build = displayTab },
+    { name = "Clicks and items", build = mouseTab },
+} })

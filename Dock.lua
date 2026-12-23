@@ -1,0 +1,1078 @@
+local _, ns = ...
+local HC = ns.HammerCore
+
+-- The list itself. It is a child of Zygor's window, so it shares that window's
+-- scale, fade and visibility. It holds no protected frames and can therefore
+-- move, fold and resize in combat.
+
+local Dock = { rows = {}, used = 0, offset = 0 }
+ns.Dock = Dock
+
+local HEADER, PAD, MIN_VIEW, CORNER, TUCK, GRIP, BAR = 22, 8, 60, 7, 9, 6, 15
+local MEDIA = "Interface\\AddOns\\Dovetail\\Textures\\"
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local FALLBACK = {
+    StepBackdropColor = { 0.125, 0.125, 0.125, 1 }, SystemBarBackdropColor = { 0.231, 0.231, 0.231, 1 },
+    Accent = { 0.996, 0.38, 0, 1 },
+}
+local STATE = { failed = { 0.85, 0.25, 0.25 }, ready = { 0.1, 0.8, 0.1 }, done = { 0.45, 0.6, 0.45 },
+    open = { 0.8, 0.8, 0.8 }, alert = { 1, 0.6, 0.2 }, urgent = { 1, 0.25, 0.2 } }
+-- Frame levels above the panel's: the click layer covers the rows, and the
+-- small buttons and the resize edge stay reachable over it.
+local COVER, SMALL, EDGE = 10, 20, 30
+
+local function skin(name)
+    local zgv = ns.Zygor()
+    local read = zgv and zgv.UI and zgv.UI.SkinData
+    local ok, value = pcall(function() return read and read(name) end)
+    return ok and type(value) == "table" and type(value[1]) == "number" and value or FALLBACK[name]
+end
+
+local function opacity()
+    local zgv = ns.Zygor()
+    local profile = zgv and zgv.db and zgv.db.profile
+    if not profile or not profile.opacitytoggle then return 1 end
+    return tonumber(profile.opacitymain) or 1
+end
+
+local function textSize()
+    if ns.db.textSize > 0 then return ns.db.textSize end
+    local zgv = ns.Zygor()
+    return zgv and zgv.db and zgv.db.profile and tonumber(zgv.db.profile.fontsize) or 11
+end
+
+local function setFont(fs, size, bold)
+    local zgv = ns.Zygor()
+    local path = zgv and (bold and zgv.FontBold or zgv.Font)
+    if type(path) ~= "string" or fs:SetFont(path, size, "") == false then
+        fs:SetFont(STANDARD_TEXT_FONT, size, "")
+    end
+end
+
+-- ── Frame ─────────────────────────────────────────────────────────────────
+
+local function texture(parent, layer, file)
+    local t = parent:CreateTexture(nil, layer)
+    t:SetTexture(file or WHITE)
+    return t
+end
+
+-- ── Filter bar ────────────────────────────────────────────────────────────
+
+local function flag(key)
+    return function() return ns.db[key] end, function() ns.db[key] = not ns.db[key] end
+end
+
+local FILTERS = {
+    { text = "Tracked", hint = "Only tracked quests",
+        get = function() return ns.db.show == "tracked" end,
+        flip = function() ns.db.show = ns.db.show == "tracked" and "all" or "tracked" end },
+    { text = "Zone", hint = "Only quests in this zone", key = "zoneOnly" },
+    { text = "Guide", hint = "Only quests in Zygor's current step", key = "guideOnly" },
+    { text = "No grey", hint = "Hide low-level quests", key = "hideLow" },
+    { text = "Nearest", hint = "Nearest quests first", right = true,
+        get = function() return ns.db.sort == "distance" end,
+        flip = function() ns.db.sort = ns.db.sort == "distance" and "tracked" or "distance" end },
+}
+for _, filter in ipairs(FILTERS) do
+    if filter.key then filter.get, filter.flip = flag(filter.key) end
+end
+
+local function buildBar(panel)
+    local bar = CreateFrame("Frame", nil, panel)
+    bar:SetPoint("TOPLEFT", panel.header, "BOTTOMLEFT", 0, -1)
+    bar:SetPoint("TOPRIGHT", panel.header, "BOTTOMRIGHT", 0, -1)
+    bar:SetHeight(BAR)
+    bar.chips = {}
+    for index, filter in ipairs(FILTERS) do
+        local chip = CreateFrame("Button", nil, bar)
+        chip:SetHeight(BAR)
+        chip.text = chip:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        chip.dot = texture(chip, "ARTWORK", MEDIA .. "Dot")
+        chip.dot:SetSize(6, 6)
+        chip.dot:SetPoint("LEFT", 3, 0)
+        chip.text:SetPoint("LEFT", chip.dot, "RIGHT", 3, 0)
+        chip.filter = filter
+        chip:SetScript("OnClick", function() filter.flip(); ns.Refresh() end)
+        chip:SetScript("OnEnter", function(self)
+            self.text:SetTextColor(1, 1, 1)
+            if not ns.db.tooltips then return end
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(filter.hint, 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        chip:SetScript("OnLeave", function() GameTooltip:Hide(); Dock:PaintBar() end)
+        bar.chips[index] = chip
+    end
+    return bar
+end
+
+-- The filters sit on the left and the sort on the right. Filters that don't fit
+-- a narrow Zygor window drop off the end.
+function Dock:PaintBar()
+    local x = PAD - 3
+    local edge = (self.width or 0) - 3
+    local chips = self.panel.bar.chips
+    for _, chip in ipairs(chips) do
+        local on = chip.filter.get()
+        setFont(chip.text, math.max(7, math.min(10, textSize() - 2)), false)
+        chip.text:SetText(chip.filter.text)
+        -- A green light for on. Zygor's accent colour reads as a warning here.
+        if on then
+            chip.text:SetTextColor(0.9, 0.9, 0.9)
+            chip.dot:SetVertexColor(0.3, 0.85, 0.35, 1)
+        else
+            chip.text:SetTextColor(0.55, 0.55, 0.55)
+            chip.dot:SetVertexColor(0.32, 0.32, 0.32, 1)
+        end
+        chip.width = math.ceil(chip.text:GetStringWidth() or 0) + 14
+        chip:SetWidth(chip.width)
+        chip:ClearAllPoints()
+        if chip.filter.right then
+            chip:SetPoint("RIGHT", 3 - PAD, 0)
+            edge = edge - chip.width - 6
+        end
+    end
+    for _, chip in ipairs(chips) do
+        if not chip.filter.right then
+            chip:SetPoint("LEFT", x, 0)
+            chip:SetShown(x + chip.width <= edge)
+            x = x + chip.width + 2
+        end
+    end
+end
+
+local function build(parent)
+    local panel = CreateFrame("Frame", "DovetailFrame", parent)
+    panel:SetClampedToScreen(true)
+    panel:EnableMouse(true)
+    panel:Hide()
+
+    -- Behind Zygor's window, filling the notches its rounded corners leave.
+    panel.tuck = CreateFrame("Frame", nil, panel)
+    panel.tuck:SetPoint("BOTTOMLEFT", panel, "TOPLEFT")
+    panel.tuck:SetPoint("BOTTOMRIGHT", panel, "TOPRIGHT")
+    panel.tuck:SetHeight(TUCK)
+    panel.tuck.fill = texture(panel.tuck, "BACKGROUND")
+    panel.tuck.fill:SetAllPoints()
+
+    panel.back = texture(panel, "BACKGROUND")
+    panel.back:SetPoint("TOPLEFT")
+    panel.back:SetPoint("BOTTOMRIGHT", 0, CORNER)
+    panel.cornerLeft = texture(panel, "BACKGROUND", MEDIA .. "Corner")
+    panel.cornerLeft:SetSize(CORNER, CORNER)
+    panel.cornerLeft:SetPoint("BOTTOMLEFT")
+    panel.cornerRight = texture(panel, "BACKGROUND", MEDIA .. "Corner")
+    panel.cornerRight:SetSize(CORNER, CORNER)
+    panel.cornerRight:SetPoint("BOTTOMRIGHT")
+    panel.cornerRight:SetTexCoord(1, 0, 0, 1)
+    panel.foot = texture(panel, "BACKGROUND")
+    panel.foot:SetPoint("BOTTOMLEFT", CORNER, 0)
+    panel.foot:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", -CORNER, CORNER)
+
+    local header = CreateFrame("Button", nil, panel)
+    header:SetPoint("TOPLEFT")
+    header:SetPoint("TOPRIGHT")
+    header:SetHeight(HEADER)
+    header:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    -- Stops short of the rounded corners when the list is folded.
+    header.back = texture(header, "BORDER")
+    header.back:SetPoint("TOPLEFT")
+    header.arrow = texture(header, "ARTWORK", MEDIA .. "Chevron")
+    header.arrow:SetSize(14, 14)
+    header.arrow:SetPoint("LEFT", PAD - 3, 0)
+    header.label = header:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    header.label:SetPoint("LEFT", header.arrow, "RIGHT", 4, 0)
+    header.count = header:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    header.gear = CreateFrame("Button", nil, header)
+    header.gear:SetSize(14, 14)
+    header.gear.icon = texture(header.gear, "ARTWORK", MEDIA .. "Gear")
+    header.gear.icon:SetAllPoints()
+    header.gear.icon:SetVertexColor(0.6, 0.6, 0.6)
+    header.gear:SetScript("OnClick", function() HC.Settings:Show() end)
+    header.gear:SetScript("OnEnter", function(self)
+        local c = skin("Accent")
+        self.icon:SetVertexColor(c[1], c[2], c[3])
+        if not ns.db.tooltips then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Settings", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    header.gear:SetScript("OnLeave", function(self)
+        self.icon:SetVertexColor(0.6, 0.6, 0.6)
+        GameTooltip:Hide()
+    end)
+    header.count:SetPoint("RIGHT", header.gear, "LEFT", -4, 0)
+    header:SetScript("OnClick", function(_, mouse)
+        if mouse == "RightButton" then Dock:HeaderMenu() else Dock:Fold("all") end
+    end)
+    header:SetScript("OnEnter", function(self)
+        self.label:SetTextColor(unpack(skin("Accent")))
+        if not ns.db.tooltips then return end
+        local Quests = ns.Quests
+        local hidden = (Quests.total or 0) - Quests.count
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.label:GetText() or "Quests", 1, 1, 1)
+        GameTooltip:AddLine(("%d ready to hand in"):format(Quests.done or 0), 1, 0.82, 0)
+        GameTooltip:AddLine(("%d shown"):format(Quests.count), 0.8, 0.8, 0.8)
+        if hidden > 0 then GameTooltip:AddLine(("%d hidden by filters"):format(hidden), 0.6, 0.6, 0.6) end
+        GameTooltip:Show()
+    end)
+    header:SetScript("OnLeave", function(self) self.label:SetTextColor(1, 1, 1); GameTooltip:Hide() end)
+    panel.header = header
+
+    panel.bar = buildBar(panel)
+
+    local view = CreateFrame("ScrollFrame", nil, panel)
+    view:SetPoint("BOTTOMRIGHT", 0, 4)
+    view:EnableMouseWheel(true)
+    view:SetScript("OnMouseWheel", function(_, delta) Dock:Wheel(delta) end)
+    local child = CreateFrame("Frame", nil, view)
+    child:SetSize(1, 1)
+    view:SetScrollChild(child)
+    panel.view, panel.child = view, child
+    panel.thumb = texture(panel, "OVERLAY")
+    panel.thumb:SetWidth(3)
+    panel.thumb:SetColorTexture(0.4, 0.4, 0.4, 1)
+
+    -- The edge furthest from Zygor drags to set the maximum height.
+    local grip = CreateFrame("Frame", nil, panel)
+    grip:SetHeight(GRIP)
+    grip:EnableMouse(true)
+    grip.line = texture(grip, "OVERLAY")
+    grip.line:SetPoint("LEFT", CORNER, 0)
+    grip.line:SetPoint("RIGHT", -CORNER, 0)
+    grip.line:SetHeight(2)
+    grip.line:Hide()
+    -- Diagonal lines in the outer corner say so.
+    grip.corner = CreateFrame("Frame", nil, grip)
+    grip.corner:SetSize(11, 11)
+    grip.corner:EnableMouse(true)
+    grip.corner.lines = texture(grip.corner, "OVERLAY", MEDIA .. "Grip")
+    grip.corner.lines:SetAllPoints()
+    grip.corner.lines:SetVertexColor(0.6, 0.6, 0.6)
+    local function light(on)
+        local c = on and skin("Accent") or { 0.6, 0.6, 0.6 }
+        grip.line:SetVertexColor(c[1], c[2], c[3], 1)
+        grip.line:SetShown(on)
+        grip.corner.lines:SetVertexColor(c[1], c[2], c[3])
+    end
+    local function release(self)
+        grip.from = nil
+        Dock:StopWidth()
+        self:SetScript("OnUpdate", nil)
+        light(false)
+    end
+    for _, handle in ipairs({ grip, grip.corner }) do
+        handle:SetScript("OnEnter", function() light(true) end)
+        handle:SetScript("OnLeave", function() if not grip.from then light(false) end end)
+        handle:SetScript("OnMouseDown", function(self, mouse)
+            if mouse ~= "LeftButton" then return end
+            grip.from, grip.height, grip.moved = select(2, GetCursorPosition()), panel:GetHeight(), false
+            grip.base = Dock:InnerEdge()
+            grip.blank = grip.height > (Dock.fit or 0) + 4
+            -- A sideways drag wobbles: the corner wants a clearer move up or down.
+            grip.slack = self == grip.corner and 8 or 3
+            if self == grip.corner then Dock:StartWidth() end
+            self:SetScript("OnUpdate", function() Dock:Drag() end)
+        end)
+        handle:SetScript("OnMouseUp", release)
+        handle:SetScript("OnHide", release)
+    end
+    panel.grip = grip
+
+    -- Zygor's window was hidden and came back: text measured while hidden may
+    -- be wrong, so lay the list out again.
+    panel:SetScript("OnShow", function() Dock:Queue() end)
+    Dock.panel = panel
+    return panel
+end
+
+local function paint(folded, below)
+    local panel, alpha = Dock.panel, opacity()
+    local step, bar = skin("StepBackdropColor"), skin("SystemBarBackdropColor")
+    local foot = folded and bar or step
+    panel.back:SetVertexColor(foot[1], foot[2], foot[3], alpha)
+    panel.foot:SetVertexColor(foot[1], foot[2], foot[3], alpha)
+    panel.cornerLeft:SetVertexColor(foot[1], foot[2], foot[3], alpha)
+    panel.cornerRight:SetVertexColor(foot[1], foot[2], foot[3], alpha)
+    panel.header.back:SetVertexColor(bar[1], bar[2], bar[3], alpha)
+    panel.header.back:SetPoint("BOTTOMRIGHT", 0, 0)
+    panel.header.back:SetShown(not folded)
+    panel.tuck.fill:SetVertexColor(bar[1], bar[2], bar[3], 1)
+    -- See-through windows would show the tucked strip as a darker band.
+    panel.tuck:SetShown(below and ns.db.gap == 0 and alpha >= 1)
+    panel.header.arrow:SetRotation(folded and math.pi / 2 or 0)
+    setFont(panel.header.label, textSize(), true)
+    setFont(panel.header.count, textSize(), false)
+end
+
+-- ── Rows ──────────────────────────────────────────────────────────────────
+
+local function tooltip(quest)
+    if not ns.db.tooltips then return end
+    local panel, owner = Dock.panel, nil
+    for i = 1, Dock.used do
+        local row = Dock.rows[i]
+        if row.isTitle and row.quest.id == quest.id and row.y >= Dock.offset - 2 then owner = row end
+    end
+    local left = (panel:GetLeft() or 0) * panel:GetEffectiveScale()
+    GameTooltip:SetOwner(owner or panel,
+        left > UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2 and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
+    GameTooltip:SetText(quest.title, 1, 0.82, 0)
+    local index = C_QuestLog.GetLogIndexForQuestID(quest.id)
+    local _, summary = nil, nil
+    if index and GetQuestLogQuestText then _, summary = GetQuestLogQuestText(index) end
+    if quest.task then summary = nil end
+    if summary and summary ~= "" then GameTooltip:AddLine(summary, 0.9, 0.9, 0.9, true) end
+    for _, obj in ipairs(quest.objectives) do
+        -- The seconds only run in the list.
+        if not obj.timer then
+            local c = STATE[obj.state]
+            GameTooltip:AddLine("- " .. obj.text, c[1], c[2], c[3], true)
+        end
+    end
+    if quest.task then
+        local rewards = ns.Quests:Rewards(quest.id)
+        if #rewards > 0 then GameTooltip:AddLine(_G.QUEST_REWARDS or "Rewards", 1, 0.82, 0) end
+        for _, text in ipairs(rewards) do GameTooltip:AddLine(text, 1, 1, 1) end
+    end
+    if quest.task and not quest.opens then
+        GameTooltip:AddLine("Right-click for options", 0.5, 0.5, 0.5)
+    elseif quest.offer and not ns.db.hideBlizzard then
+        GameTooltip:AddLine("Click it in Blizzard's list", 0.5, 0.5, 0.5)
+    elseif quest.opens then
+        local log, place = ns.db.rightClick == "log", quest.task and "the map" or "the quest log"
+        GameTooltip:AddLine("Right-click for " .. (log and place or "options"), 0.5, 0.5, 0.5)
+        GameTooltip:AddLine("Shift-right-click for " .. (log and "options" or "the quest log"), 0.5, 0.5, 0.5)
+    end
+    GameTooltip:Show()
+end
+
+-- A quest's rows light up together and share one tooltip.
+local function highlight()
+    for i = 1, Dock.used do
+        local row = Dock.rows[i]
+        if row.quest then row.hover:SetShown(row.quest.id == Dock.hovered) end
+    end
+end
+
+local function hoveredQuest()
+    if not Dock.hovered then return nil end
+    for i = 1, Dock.used do
+        local quest = Dock.rows[i].quest
+        if quest and quest.id == Dock.hovered then return quest end
+    end
+end
+
+-- The visible part of a quest's rows, in screen units.
+function Dock:Area(questID)
+    local top, bottom
+    if not self.active or not self.panel:IsVisible() or self:Folded() then return nil end
+    for i = 1, self.used do
+        local row = self.rows[i]
+        if row.quest and row.quest.id == questID then
+            top = top or row.y
+            bottom = row.y + row.height
+        end
+    end
+    local view = self.panel.view
+    local left, edge = view:GetLeft(), view:GetTop()
+    if not top or not left or not edge then return nil end
+    top = math.max(top - self.offset, 0)
+    bottom = math.min(bottom - self.offset, self.viewHeight or 0)
+    if bottom - top < 2 then return nil end
+    local scale = self.panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return { x = left * scale, top = (edge - top) * scale, width = self.width * scale, height = (bottom - top) * scale }
+end
+
+function Dock:Cover()
+    local quest = hoveredQuest()
+    ns.Clicks:Cover(quest, quest and self:Area(quest.id), self.panel:GetFrameStrata(), self.panel:GetFrameLevel() + COVER)
+end
+
+function Dock:Hover(questID)
+    if self.hovered == questID then return end
+    self.hovered = questID
+    highlight()
+    local quest = hoveredQuest()
+    if quest then tooltip(quest) end
+    self:Cover()
+end
+
+-- Showing the click layer takes the pointer off the row under it; that isn't
+-- leaving the quest. The layer itself passes certain.
+function Dock:Unhover(certain)
+    if not self.hovered then return end
+    if not certain and ns.Clicks:Shown() and ns.Clicks.button:IsMouseOver() then return end
+    self.hovered = nil
+    highlight()
+    GameTooltip:Hide()
+    ns.Clicks:Hide()
+end
+
+local function notInCombat()
+    if InCombatLockdown() and UIErrorsFrame then
+        UIErrorsFrame:AddMessage(_G.ERR_NOT_IN_COMBAT or "You can't do that while in combat", 1, 0.3, 0.3)
+    end
+end
+
+-- Clicks that need no help from Blizzard's buttons (see Clicks.lua), and the
+-- ones that would but can't have it in combat.
+function Dock:Click(quest, mouse)
+    if mouse == "RightButton" then
+        local shift = IsShiftKeyDown and IsShiftKeyDown() and true or false
+        if not (quest.inLog or quest.task) then return end
+        if not quest.opens or (ns.db.rightClick == "menu") ~= shift then return self:QuestMenu(quest) end
+        return notInCombat()
+    end
+    if quest.starter then return notInCombat() end
+    if not (quest.inLog or quest.task) then return end
+    if IsModifiedClick and IsModifiedClick("CHATLINK") and ns.Quests:Link(quest.id) then return end
+    if IsModifiedClick and IsModifiedClick("QUESTWATCHTOGGLE") then
+        if quest.task == "bonus" then return end
+        return ns.Quests:SetWatched(quest.id, not quest.watched)
+    end
+    local action = ns.db.leftClick
+    if quest.ready or action == "log" and quest.opens then return notInCombat() end
+    if action == "fold" then self:Fold(quest.id) else ns.Quests:ToggleFocus(quest.id) end
+end
+
+local function rowClick(row, mouse)
+    if row.group then return Dock:Fold("z:" .. row.group) end
+    if row.quest then Dock:Click(row.quest, mouse) end
+end
+
+local function enter(row)
+    if row.quest then Dock:Hover(row.quest.id) else row.hover:Show() end
+end
+
+local function leave(row)
+    if row.quest then Dock:Unhover() else row.hover:Hide() end
+end
+
+-- ── Quest icons ───────────────────────────────────────────────────────────
+
+local function atlas(name)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
+end
+
+local function buildIcon(row)
+    local icon = CreateFrame("Button", nil, row)
+    icon:SetPoint("TOPLEFT", 5, -2)
+    icon:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    icon.disc = icon:CreateTexture(nil, "ARTWORK", nil, 0)
+    icon.disc:SetPoint("CENTER")
+    icon.mark = icon:CreateTexture(nil, "ARTWORK", nil, 1)
+    icon.mark:SetPoint("CENTER")
+    icon.glow = icon:CreateTexture(nil, "OVERLAY")
+    icon.glow:SetPoint("CENTER")
+    icon.glow:SetBlendMode("ADD")
+    icon.glow:Hide()
+    icon:SetScript("OnClick", function(_, mouse)
+        if mouse == "RightButton" then return Dock:Click(row.quest, mouse) end
+        ns.Quests:ToggleFocus(row.quest.id)
+    end)
+    icon:SetScript("OnEnter", function(self) self.glow:Show(); enter(row) end)
+    icon:SetScript("OnLeave", function(self) self.glow:Hide(); leave(row) end)
+    return icon
+end
+
+-- The centre of a world quest's or bonus objective's disc, as on the map.
+local function taskMark(quest)
+    if quest.task == "bonus" then return "Bonus-Objective-Star" end
+    local info = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(quest.id)
+    local pick = QuestUtil and QuestUtil.GetWorldQuestAtlasInfo
+    return info and pick and pick(quest.id, info, false) or "Worldquest-icon"
+end
+
+-- The game's own quest discs: "?" ready, "..." in progress, brighter when
+-- focused, and a plain "!" for a quest not taken yet.
+local function paintIcon(row, quest, focused, size)
+    local icon = row.icon
+    icon:SetSize(size, size)
+    icon:EnableMouse(quest.inLog or quest.task and true or false)
+    local new = quest.offer or quest.starter
+    local disc = focused and "UI-QuestPoi-QuestNumber-SuperTracked" or "UI-QuestPoi-QuestNumber"
+    local mark = quest.task and taskMark(quest) or quest.complete and "UI-QuestIcon-TurnIn-Normal"
+        or focused and "Quest-In-Progress-Icon-Brown" or "Quest-In-Progress-Icon-yellow"
+    local plate, shape = atlas(disc), atlas(mark)
+    if not new and plate and shape and (plate.width or 0) > 0 then
+        -- Blizzard's art overhangs its 20 px button, so scale from that.
+        local scale = size / 20
+        -- World quest art comes in several sizes: keep it inside the disc.
+        local fit = quest.task and math.min(scale, size * 0.8 / math.max(shape.width, shape.height, 1)) or scale
+        icon.disc:SetSize(plate.width * scale, plate.height * scale)
+        icon.glow:SetSize(plate.width * scale, plate.height * scale)
+        icon.disc:SetAtlas(disc)
+        icon.disc:Show()
+        icon.mark:SetAtlas(mark)
+        icon.mark:SetSize(shape.width * fit, shape.height * fit)
+        icon.glow:SetAtlas("UI-QuestPoi-InnerGlow")
+    else
+        icon.disc:Hide()
+        icon.mark:SetTexCoord(0, 1, 0, 1)
+        icon.mark:SetTexture("Interface\\GossipFrame\\" .. (new and "AvailableQuestIcon" or "ActiveQuestIcon"))
+        icon.mark:SetSize(size, size)
+        icon.glow:SetTexture(nil)
+    end
+    icon:Show()
+end
+
+local function acquire()
+    Dock.used = Dock.used + 1
+    local row = Dock.rows[Dock.used]
+    if not row then
+        row = CreateFrame("Button", nil, Dock.panel.child)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row.hover = texture(row, "BACKGROUND")
+        row.hover:SetAllPoints()
+        row.hover:SetVertexColor(1, 1, 1, 0.06)
+        row.hover:Hide()
+        row.guide = texture(row, "BACKGROUND")
+        row.guide:SetAllPoints()
+        row.focus = texture(row, "ARTWORK")
+        row.focus:SetPoint("TOPLEFT", 0, -1)
+        row.focus:SetPoint("BOTTOMLEFT", 0, 1)
+        row.focus:SetWidth(3)
+        row.text = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        row.text:SetJustifyH("LEFT")
+        row.text:SetJustifyV("TOP")
+        row.fold = CreateFrame("Button", nil, row)
+        row.fold:SetSize(16, 16)
+        row.fold:SetPoint("TOPRIGHT", -4, 0)
+        row.fold.arrow = texture(row.fold, "ARTWORK", MEDIA .. "Chevron")
+        row.fold.arrow:SetSize(12, 12)
+        row.fold.arrow:SetPoint("CENTER")
+        row.fold.arrow:SetVertexColor(0.55, 0.55, 0.55)
+        row.fold:SetScript("OnClick", function()
+            Dock:Fold(row.group and ("z:" .. row.group) or row.quest.id)
+        end)
+        row:SetScript("OnClick", rowClick)
+        row:SetScript("OnEnter", enter)
+        row:SetScript("OnLeave", leave)
+        row.fold:SetScript("OnEnter", function() enter(row) end)
+        row.fold:SetScript("OnLeave", function() leave(row) end)
+        row.icon = buildIcon(row)
+        Dock.rows[Dock.used] = row
+    end
+    row.quest, row.group, row.isTitle = nil, nil, false
+    local level = Dock.panel:GetFrameLevel() + SMALL
+    row.fold:SetFrameLevel(level)
+    row.icon:SetFrameLevel(level)
+    row.icon:Hide()
+    row.hover:Hide()
+    row.focus:Hide()
+    row.guide:Hide()
+    row.fold:Hide()
+    return row
+end
+
+-- icon: the size of the quest icon this row has to fit, if it has one.
+local function place(row, text, indent, y, size, bold, foldable, folded, icon)
+    local width = Dock.width
+    setFont(row.text, size, bold)
+    row.text:ClearAllPoints()
+    row.text:SetPoint("TOPLEFT", indent, -math.max(2, icon and math.floor((icon + 4 - size) / 2) or 0))
+    row.text:SetWidth(math.max(20, width - indent - (foldable and 24 or PAD)))
+    row.text:SetText(text)
+    local height = math.ceil(math.max(row.text:GetStringHeight() or 0, size)) + 4
+    if icon then height = math.max(height + 1, icon + 4) end
+    row.y, row.height = y, height
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", 0, -y)
+    row:SetSize(width, height)
+    row.fold:SetShown(foldable)
+    row.fold.arrow:SetRotation(folded and math.pi / 2 or 0)
+    row:Show()
+    return y + height
+end
+
+-- As Blizzard's list does it: by the quest's own difficulty, ready or not.
+-- Green for ready would pass for an easy quest.
+local function titleColour(quest)
+    if ns.db.difficultyColour and not quest.task then
+        local rate = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyQuestForPlayer
+        local c
+        if quest.inLog and rate and GetDifficultyColor then
+            c = GetDifficultyColor(rate(quest.id))
+        elseif quest.level > 0 and GetQuestDifficultyColor then
+            c = GetQuestDifficultyColor(quest.level)
+        end
+        if c then return c.r, c.g, c.b end
+    end
+    return 1, 0.82, 0
+end
+
+local function objectiveColour(obj)
+    local c = STATE[obj.state]
+    if obj.state == "open" and ns.db.progressColour and (obj.progress or 0) > 0 then
+        local p = obj.progress
+        return 1 - 0.5 * p, 0.65 + 0.2 * p, 0.3
+    end
+    return c[1], c[2], c[3]
+end
+
+local function markGuide(row, quest)
+    if not (quest.guide and ns.db.guideMark) then return end
+    local c = skin("Accent")
+    row.guide:SetVertexColor(c[1], c[2], c[3], 0.14)
+    row.guide:Show()
+end
+
+function Dock:Layout(quests)
+    local folded, focus = ns.Char().folded, ns.Quests:Focused()
+    local size, y, group = textSize(), 0, nil
+    local icon = ns.db.icons and ns.db.iconSize or nil
+    local indent = icon and icon + 11 or PAD
+    self.used, self.timers = 0, {}
+    local counts = {}
+    for _, quest in ipairs(quests) do
+        if quest.group then counts[quest.group] = (counts[quest.group] or 0) + 1 end
+    end
+    for _, quest in ipairs(quests) do
+        if quest.group and quest.group ~= group then
+            group = quest.group
+            local shut = folded["z:" .. group]
+            local row = acquire()
+            row.group = group
+            y = place(row, shut and ("%s (%d)"):format(group, counts[group]) or group, PAD, y + (y > 0 and 4 or 0), size, true, true, shut)
+            row.text:SetTextColor(0.9, 0.9, 0.9)
+        end
+        if not (quest.group and folded["z:" .. quest.group]) then
+            local row = acquire()
+            row.quest, row.isTitle = quest, true
+            local text = quest.title .. (quest.tag and quest.tag ~= "" and (" " .. quest.tag) or "")
+            if ns.db.showLevel and quest.level > 0 then text = ("[%d] %s"):format(quest.level, text) end
+            local shut = folded[quest.id]
+            y = place(row, text, indent, y, size, false, #quest.objectives > 0, shut, icon)
+            row.text:SetTextColor(titleColour(quest))
+            markGuide(row, quest)
+            if icon then
+                paintIcon(row, quest, focus == quest.id, icon)
+            elseif focus == quest.id then
+                local c = skin("Accent")
+                row.focus:SetVertexColor(c[1], c[2], c[3], 1)
+                row.focus:Show()
+            end
+            if not shut then
+                for _, obj in ipairs(quest.objectives) do
+                    row = acquire()
+                    row.quest = quest
+                    y = place(row, obj.timer and obj.text or "- " .. obj.text, icon and indent or PAD + 8, y, math.max(7, size - 1), false, false)
+                    row.text:SetTextColor(objectiveColour(obj))
+                    if obj.timer then self.timers[quest.id] = row end
+                    markGuide(row, quest)
+                end
+            end
+        end
+    end
+    for i = self.used + 1, #self.rows do self.rows[i]:Hide() end
+    self.panel.child:SetSize(self.width, math.max(1, y))
+    self.content = y
+    if self.hovered and not hoveredQuest() then self:Unhover(true) end
+    highlight()
+end
+
+-- Runs the clocks without laying the list out again.
+function Dock:PaintTimers(needs)
+    for questID, row in pairs(self.timers or {}) do
+        local left = needs[questID] and needs[questID].timer or ns.Quests.TaskSeconds(questID)
+        if left then
+            row.text:SetText(ns.Quests.TimeLeft(left))
+            row.text:SetTextColor(unpack(left < 60 and STATE.urgent or left < 900 and STATE.alert or row.quest.task and STATE.open or STATE.alert))
+        end
+    end
+end
+
+function Dock:Wheel(delta)
+    self:Scroll(self.offset - delta * 36)
+end
+
+function Dock:Scroll(offset)
+    local panel = self.panel
+    local range = math.max(0, (self.content or 0) - (self.viewHeight or 0))
+    self.offset = math.max(0, math.min(range, offset))
+    panel.view:SetVerticalScroll(self.offset)
+    local show = range > 0 and not self:Folded()
+    panel.thumb:SetShown(show)
+    if show then
+        local height = math.max(16, self.viewHeight * self.viewHeight / self.content)
+        panel.thumb:SetHeight(height)
+        panel.thumb:ClearAllPoints()
+        panel.thumb:SetPoint("TOPRIGHT", panel.view, "TOPRIGHT", 0,
+            -(self.viewHeight - height) * self.offset / range)
+    end
+    self:PlaceItems()
+end
+
+-- Everything placed by screen position: item buttons, the click layer and
+-- Blizzard's pop-ups.
+function Dock:Popups()
+    ns.Clicks:Popups(function(questID) return self:Area(questID) end,
+        self.panel:GetFrameStrata(), self.panel:GetFrameLevel() + COVER)
+end
+
+function Dock:Clear()
+    self:Unhover(true)
+    ns.Items:Place({}, self.panel)
+    self:Popups()
+end
+
+-- Title rows whose top is inside the visible part of the list.
+function Dock:PlaceItems()
+    local rows = {}
+    if not self:Folded() then
+        for i = 1, self.used do
+            local row = self.rows[i]
+            if row.isTitle then
+                local y = row.y
+                if y >= self.offset - 2 and y < self.offset + (self.viewHeight or 0) - 8 then rows[#rows + 1] = row end
+            end
+        end
+    end
+    ns.Items:Place(rows, self.panel)
+    self:Popups()
+    if self.hovered then self:Cover() end
+end
+
+-- ── Docking ───────────────────────────────────────────────────────────────
+
+-- Free space under and over Zygor's window, in that window's own units.
+local function space(frame)
+    local bottom, top = frame:GetBottom(), frame:GetTop()
+    if not bottom or not top then return nil end
+    local screen = UIParent:GetHeight() * UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+    return bottom - ns.db.gap, screen - top - ns.db.gap
+end
+
+function Dock:PickSide(below, above)
+    if ns.db.side ~= "auto" then return ns.db.side end
+    -- Zygor's window grows with every step: only swap when this side is full.
+    local current = self.side or "below"
+    local here, there = below, above
+    if current == "above" then here, there = above, below end
+    if here < HEADER + MIN_VIEW and there > here then return current == "below" and "above" or "below" end
+    return current
+end
+
+function Dock:Dock(frame)
+    local panel = self.panel
+    local below, above = space(frame)
+    if not below then return false end
+    self.side = self:PickSide(below, above)
+    self.room = self.side == "below" and below or above
+    local stand = not frame:IsVisible()
+    local parent = stand and UIParent or frame
+    if panel:GetParent() ~= parent then panel:SetParent(parent) end
+    panel:SetScale(stand and frame:GetEffectiveScale() / UIParent:GetEffectiveScale() or 1)
+    panel:SetFrameStrata(frame:GetFrameStrata())
+    local level = frame:GetFrameLevel()
+    panel:SetFrameLevel(level)
+    panel.tuck:SetFrameLevel(math.max(0, level - 1))
+    panel:ClearAllPoints()
+    -- Zygor hidden but the list staying: take the window's own place.
+    if stand and self.side == "below" then
+        panel:SetPoint("TOPLEFT", frame, "TOPLEFT")
+        panel:SetPoint("TOPRIGHT", frame, "TOPRIGHT")
+        self.room = self.room + frame:GetHeight()
+    elseif self.side == "below" then
+        panel:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -ns.db.gap)
+        panel:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, -ns.db.gap)
+    else
+        local edge = stand and "BOTTOM" or "TOP"
+        panel:SetPoint("BOTTOMLEFT", frame, edge .. "LEFT", 0, stand and 0 or ns.db.gap)
+        panel:SetPoint("BOTTOMRIGHT", frame, edge .. "RIGHT", 0, stand and 0 or ns.db.gap)
+        if stand then self.room = self.room + frame:GetHeight() end
+    end
+    self.width = frame:GetWidth()
+    self.standing = stand
+    return true
+end
+
+-- Why the list is folding itself right now, if it is. A place outranks a
+-- fight, so opening the list in a dungeon lasts for the whole visit.
+function Dock:FoldReason()
+    local _, kind = nil, nil
+    if IsInInstance then _, kind = IsInInstance() end
+    if ns.db.foldRaid and kind == "raid" then return "raid" end
+    if ns.db.foldDungeon and kind == "party" then return "dungeon" end
+    if ns.db.foldCombat and self.fighting then return "combat" end
+    return nil
+end
+
+function Dock:Folded()
+    local reason = self:FoldReason()
+    if reason ~= self.reason then self.reason, self.override = reason, nil end
+    if reason then return self.override == nil or self.override end
+    return ns.Char().folded.all and true or false
+end
+
+-- Space under the rows: enough to keep them clear of the resize corner.
+function Dock:Foot()
+    return ns.db.dragHeight and self.side == "below" and 10 or 4
+end
+
+-- As tall as its quests, up to the height set and the room on screen. A fixed
+-- height leaves blank space under a short list.
+function Dock:Fit(folded)
+    if folded then
+        self.viewHeight = 0
+        self.panel:SetHeight(HEADER)
+        return
+    end
+    local frame = HEADER + 3 + self:Foot() + (ns.db.filterBar and BAR + 2 or 0)
+    local most = math.max(MIN_VIEW, math.min(ns.db.maxHeight, self.room) - frame)
+    local fit = math.max(self.content, 14)
+    self.fit = frame + fit
+    self.viewHeight = ns.db.fixedHeight and most or math.min(most, fit)
+    self.panel:SetHeight(frame + self.viewHeight)
+end
+
+-- The edge against Zygor's window. It moves mid-drag when a new width rewraps
+-- the guide's text.
+function Dock:InnerEdge()
+    return (self.side == "below" and self.panel:GetTop() or self.side ~= "below" and self.panel:GetBottom()) or 0
+end
+
+-- The width is Zygor's, so the corner starts and ends a resize exactly as that
+-- window's own handle does, and respects its lock and limits.
+function Dock:StartWidth()
+    local zgv, frame = ns.Zygor()
+    local profile = zgv and zgv.db and zgv.db.profile
+    if not frame or not frame.StartSizing or not frame:IsVisible() then return end
+    if not profile or profile.windowlocked or InCombatLockdown() and frame:IsProtected() then return end
+    self.sizing = frame
+    frame:StartSizing("RIGHT")
+end
+
+function Dock:StopWidth()
+    local frame = self.sizing
+    if not frame then return end
+    self.sizing = nil
+    frame:StopMovingOrSizing()
+    local zgv = ns.Zygor()
+    if zgv and zgv.Frame == frame and zgv.ReanchorFrame and zgv.AlignFrame then
+        zgv:ReanchorFrame()
+        zgv:AlignFrame()
+    end
+    self:Queue()
+end
+
+function Dock:Drag()
+    local grip = self.panel.grip
+    if not grip.from then return end
+    if self.sizing and math.abs(self.sizing:GetWidth() - self.width) > 0.5 then
+        self.width = self.sizing:GetWidth()
+        self:Layout(ns.Quests.list)
+        self:Fit(false)
+        if ns.db.filterBar then self:PaintBar() end
+        self:Scroll(self.offset)
+    end
+    local moved = (select(2, GetCursorPosition()) - grip.from) / self.panel:GetEffectiveScale()
+    -- A plain click must not turn the current height into the maximum.
+    if not grip.moved and math.abs(moved) < grip.slack then return end
+    grip.moved = true
+    moved = moved - (self:InnerEdge() - grip.base)
+    if self.side == "below" then moved = -moved end
+    local height = math.floor(math.max(ns.MIN_HEIGHT, math.min(ns.MAX_HEIGHT, grip.height + moved)) + 0.5)
+    -- Past the last quest fixes the height; back up from blank space frees it.
+    local fixed = ns.db.fixedHeight
+    if height > self.fit + 4 then fixed = true elseif grip.blank then fixed = false end
+    if height == ns.db.maxHeight and fixed == ns.db.fixedHeight then return end
+    ns.db.maxHeight, ns.db.fixedHeight = height, fixed
+    self:Fit(false)
+    self:Scroll(self.offset)
+end
+
+function Dock:Render()
+    self.queued = false
+    local _, frame = ns.Zygor()
+    if not self.active or not frame then return end
+    local quests = ns.Quests:Build()
+    local panel = self.panel
+    local total = ns.Quests.total
+    -- A filter that hides everything keeps the header, so it can be undone.
+    if total == 0 and ns.db.hideEmpty then
+        panel:Hide()
+        self:Clear()
+        return
+    end
+    if not self:Dock(frame) then return end
+    local folded = self:Folded()
+    paint(folded, self.side == "below" and not self.standing)
+    panel.header.label:SetText(ns.db.show == "all" and "All quests" or "Quests")
+    -- Both numbers follow the filters; the header's tooltip says what they hide.
+    local done = ns.Quests.done
+    panel.header.count:SetText(not ns.db.readyCount and #quests
+        or ("|cff%s%d|r / %d"):format(done > 0 and "ffd100" or "999999", done, #quests))
+    self:Layout(quests)
+    self:Fit(folded)
+    panel.view:SetShown(not folded)
+    local bar = ns.db.filterBar and not folded
+    panel.bar:SetShown(bar)
+    if bar then self:PaintBar() end
+    panel.view:ClearAllPoints()
+    panel.view:SetPoint("TOPLEFT", panel.header, "BOTTOMLEFT", 0, -3 - (bar and BAR + 2 or 0))
+    panel.view:SetPoint("BOTTOMRIGHT", 0, self:Foot())
+    local edge = self.side == "below" and "BOTTOM" or "TOP"
+    panel.grip:ClearAllPoints()
+    panel.grip:SetPoint(edge .. "LEFT")
+    panel.grip:SetPoint(edge .. "RIGHT")
+    panel.grip:SetFrameLevel(panel:GetFrameLevel() + EDGE)
+    local drag = ns.db.dragHeight and not folded
+    panel.grip:SetShown(drag)
+    local corner, up = panel.grip.corner, edge == "TOP"
+    corner:SetFrameLevel(panel:GetFrameLevel() + EDGE + 1)
+    corner:ClearAllPoints()
+    corner:SetPoint(edge .. "RIGHT", panel, edge .. "RIGHT", -1, up and -1 or 1)
+    corner.lines:SetTexCoord(0, 1, up and 1 or 0, up and 0 or 1)
+    -- Docked above, that corner is the header's.
+    panel.header.gear:SetPoint("RIGHT", drag and up and -14 or -5, 0)
+    -- Showing runs OnShow, which would queue a second pass for nothing.
+    local again = self.queued
+    panel:Show()
+    self.queued = again
+    self:Scroll(self.offset)
+end
+
+function Dock:Queue()
+    if self.queued or not ns.ready then return end
+    self.queued = true
+    C_Timer.After(0.05, function()
+        if self.queued then self:Render() end
+    end)
+end
+
+-- Runs a few times a second. Zygor rebuilds its window on a skin change and
+-- resizes it with every step, so watching is sturdier than hooking it.
+function Dock:Check(force)
+    local _, frame = ns.Zygor()
+    local shown = frame and frame:IsVisible() and true or false
+    local active = ns.db.enabled and frame and (shown or ns.db.zygorHidden == "stay") and true or false
+    if frame and not self.panel then build(frame) end
+    if active ~= self.active then
+        self.active = active
+        force = true
+        if not active and self.panel then self.panel:Hide(); self:Clear() end
+    end
+    ns.Others:Update(active)
+    if not active then
+        -- Buttons that couldn't be hidden during a fight.
+        if ns.Items.pending and self.panel and not InCombatLockdown() then self:Clear() end
+        if self.panel then self:Popups() end
+        return
+    end
+    if ns.Items.lastCall then self:Unhover(true) end
+    local needs, urgent = ns.Quests:Attention()
+    local seen = self.seen or {}
+    self.seen = seen
+    local values = { frame, shown, frame:GetBottom() or 0, frame:GetTop() or 0, frame:GetLeft() or 0,
+        frame:GetWidth(), frame:GetEffectiveScale(), opacity(), textSize(), self:FoldReason() or "",
+        select(2, ns.Quests:Guide()), urgent, ns.Quests:TaskKey() }
+    for i, value in ipairs(values) do
+        local old = seen[i]
+        if type(value) == "number" and type(old) == "number" then
+            if math.abs(value - old) > 0.1 then force = true end
+        elseif value ~= old then
+            force = true
+        end
+        seen[i] = value
+    end
+    if force then self:Render()
+    elseif ns.Items.pending and not InCombatLockdown() then self:PlaceItems()
+    else self:Popups() end
+    self:PaintTimers(needs)
+    if not self.hovered then return end
+    -- Something else came between the pointer and the layer.
+    if ns.Clicks:Shown() and not ns.Clicks.button:IsMouseOver() then self:Unhover(true) else self:Cover() end
+end
+
+-- ── Actions ───────────────────────────────────────────────────────────────
+
+function Dock:Fold(key)
+    local folded = ns.Char().folded
+    if key == "all" and self:FoldReason() then
+        -- Only until the fight or visit ends.
+        self.override = not self:Folded()
+    else
+        folded[key] = not folded[key] or nil
+    end
+    ns.Refresh()
+end
+
+function Dock:HeaderMenu()
+    local function show(value) return function() ns.db.show = value; ns.Refresh() end end
+    HC.Menu:Open({
+        { text = "Quests", title = true },
+        { text = "Tracked quests", checked = ns.db.show == "tracked", func = show("tracked") },
+        { text = "All quests", checked = ns.db.show == "all", func = show("all") },
+        { text = "Only this zone", checked = ns.db.zoneOnly,
+            func = function() ns.db.zoneOnly = not ns.db.zoneOnly; ns.Refresh() end },
+        { text = "Blizzard's list too", checked = not ns.db.hideBlizzard,
+            func = function() ns.db.hideBlizzard = not ns.db.hideBlizzard; ns.Refresh() end },
+        { separator = true },
+        { text = "Settings", func = function() HC.Settings:Show() end },
+    })
+end
+
+function Dock:QuestMenu(quest)
+    local Quests, id = ns.Quests, quest.id
+    if quest.task then
+        local items = {
+            { text = quest.title, title = true },
+            { text = Quests:Focused() == id and "Unfocus" or "Focus", func = function() Quests:ToggleFocus(id) end },
+        }
+        if quest.task == "world" then
+            items[3] = { text = quest.watched and "Stop tracking" or "Track",
+                func = function() Quests:SetWatched(id, not quest.watched) end }
+        end
+        return HC.Menu:Open(items)
+    end
+    HC.Menu:Open({
+        { text = quest.title, title = true },
+        { text = Quests:Focused() == id and "Unfocus" or "Focus", func = function() Quests:ToggleFocus(id) end },
+        { text = quest.pinned and "Unpin" or "Pin", func = function() Quests:SetPinned(id, not quest.pinned) end },
+        { text = quest.watched and "Stop tracking" or "Track", func = function() Quests:SetWatched(id, not quest.watched) end },
+        { text = "Share", disabled = not Quests:CanShare(id), func = function() Quests:Share(id) end },
+        { separator = true },
+        { text = "Abandon", func = function() Quests:Abandon(id) end },
+    })
+end
+
+-- ── Events ────────────────────────────────────────────────────────────────
+
+local EVENTS = { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED",
+    "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP",
+    "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_STOPPED_MOVING", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED",
+    "QUEST_DATA_LOAD_RESULT", "QUEST_TURNED_IN", "SCENARIO_UPDATE" }
+-- After these, an item that starts a quest may have come or gone.
+local BAGS = { BAG_UPDATE_DELAYED = true, PLAYER_ENTERING_WORLD = true, QUEST_ACCEPTED = true, QUEST_REMOVED = true }
+
+function Dock:Start()
+    if self.events then return end
+    local events = CreateFrame("Frame")
+    self.events = events
+    for _, event in ipairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
+    events:SetScript("OnEvent", function(_, event, questID, added)
+        if event == "QUEST_WATCH_LIST_CHANGED" then ns.Quests:WorldWatchChanged(questID, added) end
+        if event == "BAG_UPDATE_COOLDOWN" then return ns.Items:Cooldowns() end
+        if BAGS[event] then ns.Quests:ScanBags() end
+        -- The next check notices if that changed anything.
+        if event == "BAG_UPDATE_DELAYED" then return end
+        if event == "PLAYER_REGEN_ENABLED" then self.fighting = false; return self:Check() end
+        if event == "PLAYER_REGEN_DISABLED" then
+            self.fighting, ns.Items.lastCall = true, true
+            self:Check()
+            ns.Items.lastCall = false
+            return
+        end
+        if event == "PLAYER_STOPPED_MOVING" and ns.db.sort ~= "distance" then return end
+        if event == "QUEST_REMOVED" and questID then ns.Quests:Forget(questID) end
+        if self.active then self:Queue() end
+    end)
+    self.fighting = InCombatLockdown() and true or false
+    ns.Quests:ScanBags()
+    self.ticker = C_Timer.NewTicker(0.2, function() self:Check() end)
+    self:Check(true)
+end

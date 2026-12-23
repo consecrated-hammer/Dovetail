@@ -1,0 +1,54 @@
+# Dovetail
+
+An addon for Retail and WoW Forever that docks a collapsible quest list to the bottom of
+Zygor's guide window, using Zygor's own colours and font. It isn't made by or
+affiliated with Zygor, and ships none of Zygor's files. "Zygor" is their
+trademark, so keep it out of the addon's name and logo, and only use it to say
+what the addon works with.
+
+It needs that client's Zygor Guides Viewer and nothing else. `Dovetail.toc` loads
+on Retail and `Dovetail_Camelot.toc` on Forever; keep their file lists the same. Blizzard's quest
+sections go transparent rather than hidden, because Edit Mode manages them. If
+Ellesmere's quest tracker is running, the addon asks once whether to turn it
+off, and otherwise leaves Ellesmere alone.
+
+Opening the quest log, finishing a pop-up quest and using an item have to run
+as Blizzard's own code. `Clicks.lua` lays a secure button over the quest under
+the pointer, and moves Blizzard's invisible pop-up blocks over their quests.
+None of it moves in combat, so opening the log and using a quest-starting item
+from the list wait until the fight ends.
+
+- `/dt` opens settings, `/dt toggle` turns the list on or off.
+- `/dt collapse` collapses or expands the list, `/dt all` switches between tracked and all quests.
+
+## Files
+
+| File | Job |
+| --- | --- |
+| `Quests.lua` | Reads and sorts the quest log, and does the quest actions |
+| `Dock.lua` | The window: docking, rows, folding, menus |
+| `Items.lua` | Secure quest item buttons, changed only outside combat |
+| `Clicks.lua` | Clicks that need Blizzard's own buttons, and its pop-ups |
+| `Others.lua` | Hides and restores Blizzard's list |
+| `Options.lua` | Settings pages |
+| `Setup.lua` | The one-time question about Ellesmere's tracker |
+
+World quests and bonus objectives are Retail only, switched on by
+`X-Dovetail-World-Quests` in `Dovetail.toc`. Blizzard's bonus section also holds
+scenario bonus steps, so inside a scenario that section stays on screen and the
+list leaves bonus objectives to it.
+
+Settings, commands and the minimap button come from HammerCore, vendored in
+`Libs/HammerCore`. Change it upstream and run `sync.py`; never edit the copy.
+
+## Test and stage
+
+```sh
+lua5.1 tests/test_dovetail.lua Dovetail.toc
+lua5.1 tests/test_dovetail.lua Dovetail_Camelot.toc
+python3 ../HammerCore/tools/toc_check.py .
+python3 ../HammerCore/tools/stage.py . --client <retail|forever> --output /path/to/scratch
+```
+
+Then copy the scratch build into the client's AddOns folder. New textures and
+TOC changes need a client restart to appear.
