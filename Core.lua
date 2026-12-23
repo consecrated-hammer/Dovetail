@@ -8,7 +8,7 @@ ns.DEFAULTS = {
     side = "auto",            -- auto | below | above
     gap = 0,
     maxHeight = 320,
-    fixedHeight = false,      -- true keeps that height however short the list is
+    fitHeight = true,         -- grow and shrink with the quests, up to maxHeight
     dragHeight = true,
     zygorHidden = "hide",     -- hide | stay
     hideEmpty = true,
@@ -16,6 +16,9 @@ ns.DEFAULTS = {
     zoneOnly = true,
     guideOnly = false,
     hideLow = false,
+    attentionOnly = false,
+    dailies = true,
+    weeklies = true,
     filterBar = true,
     guideMark = true,         -- tint the quests in Zygor's current step
     guideFirst = false,
@@ -27,10 +30,12 @@ ns.DEFAULTS = {
     currentZoneFirst = true,
     sort = "distance",        -- tracked | level | name | distance
     readyCount = true,        -- in the header, before the number shown
+    logButton = true,         -- opens the quest log, beside the gear
     showLevel = true,
     difficultyColour = true,
     progressColour = true,
     hideFinished = false,
+    collapseObjectives = false, -- titles only; a quest's arrow opens it
     textSize = 0,             -- 0 follows Zygor
     icons = true,
     iconSize = 16,            -- 20 matches Blizzard's list
@@ -40,6 +45,7 @@ ns.DEFAULTS = {
     bonusObjectives = true,   -- Retail: those around the player
     leftClick = "focus",      -- focus | log | fold
     rightClick = "log",       -- log | menu; Shift does the other
+    hideClick = "ctrl",       -- ctrl | alt | off; hides a quest that needs attention
     tooltips = true,
     items = true,
     itemSize = 26,
@@ -54,10 +60,10 @@ ns.TASKS = C_AddOns and C_AddOns.GetAddOnMetadata
 ns.MIN_HEIGHT, ns.MAX_HEIGHT = 120, 800
 
 local WHATS_NEW = {
-    { version = "0.1.0", date = "2026-12-23", items = {
-        { title = "One window", text = "Your quest list joins onto Zygor's guide window. Drag the outer edge or corner to resize it." },
-        { title = "Filter bar", text = "Switch between tracked quests, this zone, guide quests and no grey ones, or sort by nearest." },
-        { title = "Needs attention", text = "Timed quests, pop-ups and items that start a quest go to the top." },
+    { version = "1.0.0", date = "2026-12-23", items = {
+        { title = "One window", text = "Your quest list joins onto Zygor's guide window. Drag the outer edge or corner to resize it, or click the ! beside the gear for your quest log." },
+        { title = "Filter bar", text = "Switch between tracked quests, this zone, guide quests and no grey ones, or sort by nearest. More has switches for urgent, daily, weekly and world quests, and can collapse objectives to leave just the titles." },
+        { title = "Needs attention", text = "Timed quests, pop-ups and items that start a quest go to the top. Ctrl-click one to hide it, and get it back from the Hidden tab in settings." },
         { title = "World quests", text = "On Retail, world quests and bonus objectives join the list as you reach them." },
     } },
 }
@@ -112,7 +118,7 @@ HC:Init({
 })
 ns.Print = HC.Print
 
--- Folds and pins belong to the character: quest IDs mean little elsewhere.
+-- Folds, pins and hidden quests belong to the character: quest IDs mean little elsewhere.
 function ns.Char()
     local db = ns.db
     if type(db.chars) ~= "table" then db.chars = {} end
@@ -120,7 +126,9 @@ function ns.Char()
     local char = db.chars[key]
     if type(char) ~= "table" then char = {}; db.chars[key] = char end
     if type(char.folded) ~= "table" then char.folded = {} end
+    if type(char.opened) ~= "table" then char.opened = {} end
     if type(char.pinned) ~= "table" then char.pinned = {} end
+    if type(char.hidden) ~= "table" then char.hidden = {} end -- by quest, its title
     return char
 end
 
@@ -129,19 +137,6 @@ function ns.Zygor()
     local frame = type(zgv) == "table" and zgv.Frame
     if type(frame) ~= "table" or not frame.GetBottom then return nil end
     return zgv, frame
-end
-
-function ns.Report()
-    local _, frame = ns.Zygor()
-    local panel = ns.Dock and ns.Dock.panel
-    return table.concat({
-        "Enabled: " .. (ns.db.enabled and "yes" or "no"),
-        "Zygor window: " .. (not frame and "not found" or frame:IsVisible() and "shown" or "hidden"),
-        "Quest list: " .. (panel and panel:IsVisible() and "shown" or "hidden"),
-        "Docked: " .. tostring(ns.Dock and ns.Dock.side or "no"),
-        "Quests listed: " .. tostring(ns.Quests and ns.Quests.count or 0),
-        "Blizzard quests: " .. (ns.Others and ns.Others.blizzard and "hidden" or "untouched"),
-    }, "\n")
 end
 
 function ns.Refresh()
@@ -171,7 +166,7 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         ns.db = DovetailDB
         -- dev3 had one choice covering Ellesmere's list too.
         if ns.db.otherLists ~= nil then ns.db.hideBlizzard = ns.db.otherLists == "hide" end
-        ns.db.otherLists, ns.db.hideEllesmere, ns.db.dragWidth = nil, nil, nil
+        ns.db.otherLists, ns.db.hideEllesmere, ns.db.dragWidth, ns.db.fixedHeight = nil, nil, nil, nil
         for key, value in pairs(ns.DEFAULTS) do
             if type(ns.db[key]) ~= type(value) then ns.db[key] = value end
         end

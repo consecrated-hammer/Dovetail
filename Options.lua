@@ -59,14 +59,14 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits 
         { "auto", "below", "above" }, { "Auto", "Below", "Above" })
     y = slider(panel, y, "Gap", "Space between the two windows.", "gap", 0, 20, 1)
     y = slider(panel, y, "Height", "The tallest it gets, in pixels.", "maxHeight", ns.MIN_HEIGHT, ns.MAX_HEIGHT, 10)
-    y = check(panel, y, "Fixed height", "Off shrinks to fit the quests.", "fixedHeight")
+    y = check(panel, y, "Fit to quests", "Grows and shrinks, up to Height.", "fitHeight")
     y = check(panel, y, "Drag to resize", "Drag the outer edge, or the corner for width too.", "dragHeight")
     _, y = UI.Header(panel, "Collapse automatically", y)
     y = check(panel, y, "In combat", "Opens again afterwards.", "foldCombat")
     y = check(panel, y, "In dungeons", "Opens again when you leave.", "foldDungeon")
     y = check(panel, y, "In raids", "Opens again when you leave.", "foldRaid")
     return reset(panel, y, "window", { "enabled", "hideBlizzard", "zygorHidden", "hideEmpty", "side", "gap", "maxHeight",
-        "fixedHeight", "dragHeight", "foldCombat", "foldDungeon", "foldRaid" })
+        "fitHeight", "dragHeight", "foldCombat", "foldDungeon", "foldRaid" })
 end)
 
 local function listTab(panel, y)
@@ -78,19 +78,16 @@ local function listTab(panel, y)
     y = check(panel, y, "Only this zone", "Pinned, focused, guide and world quests stay.", "zoneOnly")
     y = check(panel, y, "Only guide quests", "Quests in Zygor's current step.", "guideOnly")
     y = check(panel, y, "Hide low-level quests", "The grey ones.", "hideLow")
+    y, row = check(panel, y, "Only needs attention", "Needs that kind of quest shown.", "attentionOnly")
+    needs(panel, "attention", row)
     _, y = UI.Slider(panel, "Quests shown", "The most to list at once.", y, 0, 35, 1,
         get("maxQuests"), set("maxQuests"), questLimit)
     y = check(panel, y, "Filter bar", "Quick filters under the list's header.", "filterBar")
-    _, y = UI.Header(panel, "Order", y)
-    y = choice(panel, y, "Sort by", "Order inside each group.", "sort",
-        { "tracked", "level", "name", "distance" }, { "Tracked order", "Level", "Name", "Nearest" })
-    y = check(panel, y, "Guide quests first", "Quests in Zygor's current step.", "guideFirst")
-    y = check(panel, y, "Group by zone", "Zone headings that collapse.", "groupByZone")
-    y, row = check(panel, y, "Current zone first", "Needs Group by zone.", "currentZoneFirst")
-    needs(panel, "groupByZone", row)
-    y = check(panel, y, "Needs attention group", "Timers, pop-ups and quest-starting items.", "attention")
+    _, y = UI.Header(panel, "Kinds of quest", y)
+    y = check(panel, y, "Needs attention", "Timers, pop-ups and quest-starting items.", "attention")
+    y = check(panel, y, "Daily quests", "Pinned, focused and guide quests stay.", "dailies")
+    y = check(panel, y, "Weekly quests", "Pinned, focused and guide quests stay.", "weeklies")
     if ns.TASKS then
-        _, y = UI.Header(panel, "World", y)
         y = check(panel, y, "World quests", "Nearby ones, and any you track.", "worldQuests")
         local button
         y, row, button = choice(panel, y, "Time left", "On world quests.", "worldTime",
@@ -98,7 +95,14 @@ local function listTab(panel, y)
         needs(panel, "worldQuests", row, button)
         y = check(panel, y, "Bonus objectives", "Nearby ones. Scenarios keep Blizzard's list.", "bonusObjectives")
     end
-    return reset(panel, y, "list", { "show", "zoneOnly", "guideOnly", "hideLow", "maxQuests", "filterBar", "sort",
+    _, y = UI.Header(panel, "Order", y)
+    y = choice(panel, y, "Sort by", "Order inside each group.", "sort",
+        { "tracked", "level", "name", "distance" }, { "Tracked order", "Level", "Name", "Nearest" })
+    y = check(panel, y, "Guide quests first", "Quests in Zygor's current step.", "guideFirst")
+    y = check(panel, y, "Group by zone", "Zone headings that collapse.", "groupByZone")
+    y, row = check(panel, y, "Current zone first", "Needs Group by zone.", "currentZoneFirst")
+    needs(panel, "groupByZone", row)
+    return reset(panel, y, "list", { "show", "zoneOnly", "guideOnly", "hideLow", "attentionOnly", "dailies", "weeklies", "maxQuests", "filterBar", "sort",
         "guideFirst", "groupByZone", "currentZoneFirst", "attention", "worldQuests", "worldTime", "bonusObjectives" })
 end
 
@@ -111,15 +115,17 @@ local function displayTab(panel, y)
     y = check(panel, y, "Quest level", "Level before the title.", "showLevel")
     y = check(panel, y, "Difficulty colours", "Colour titles by difficulty.", "difficultyColour")
     y = check(panel, y, "Progress colours", "Colour objectives by progress.", "progressColour")
+    y = check(panel, y, "Collapse objectives", "Titles only. The arrow opens one quest.", "collapseObjectives")
     y = check(panel, y, "Hide finished objectives", "Within unfinished quests.", "hideFinished")
     y = check(panel, y, "Ready count", "Quests to hand in, before the total.", "readyCount")
+    y = check(panel, y, "Quest log button", "Beside the gear. Not in combat.", "logButton")
     _, y = UI.Header(panel, "Markers", y)
     y = check(panel, y, "Quest icons", "Click one to focus its quest.", "icons")
     y, row = slider(panel, y, "Icon size", "20 matches Blizzard's list. Needs Quest icons.", "iconSize", 12, 32, 1)
     needs(panel, "icons", row)
     y = check(panel, y, "Highlight guide quests", "Tint quests in Zygor's current step.", "guideMark")
-    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "progressColour", "hideFinished",
-        "readyCount", "icons", "iconSize", "guideMark" })
+    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "progressColour", "collapseObjectives", "hideFinished",
+        "readyCount", "logButton", "icons", "iconSize", "guideMark" })
 end
 
 local function mouseTab(panel, y)
@@ -129,6 +135,8 @@ local function mouseTab(panel, y)
         { "focus", "log", "fold" }, { "Focus", "Open quest log", "Collapse" })
     y = choice(panel, y, "Right-click", "Shift-right-click does the other.", "rightClick",
         { "log", "menu" }, { "Open quest log", "Quest menu" })
+    y = choice(panel, y, "Hide a quest", "Only quests that need attention. Unhide them in the Hidden tab.", "hideClick",
+        { "ctrl", "alt", "off" }, { "Ctrl-click", "Alt-click", "Off" })
     y = check(panel, y, "Tooltips", "Details on hover.", "tooltips")
     _, y = UI.Header(panel, "Quest items", y)
     y = check(panel, y, "Item buttons", "Usable quest items beside the list.", "items")
@@ -137,11 +145,60 @@ local function mouseTab(panel, y)
     needs(panel, "items", row, button)
     y, row = slider(panel, y, "Item size", "Needs Item buttons.", "itemSize", 16, 48, 1)
     needs(panel, "items", row)
-    return reset(panel, y, "clicks and items", { "leftClick", "rightClick", "tooltips", "items", "itemSide", "itemSize" })
+    return reset(panel, y, "clicks and items", { "leftClick", "rightClick", "hideClick", "tooltips", "items", "itemSide", "itemSize" })
+end
+
+-- Hidden quests, each with a button to bring it back.
+local function hiddenTab(panel, y)
+    local rows, height = {}, UI.CELL_H
+    _, y = UI.Header(panel, "Hidden on this character", y)
+    local empty = UI.Text(panel, "", y)
+    local all = UI.ActionButton(panel, y, "Unhide all", function() ns.Quests:Unhide() end)
+    local function build(index)
+        local row = CreateFrame("Frame", nil, panel)
+        row:SetSize(UI.CONTENT_WIDTH, height)
+        row:SetPoint("TOPLEFT", UI.PAD, y - (index - 1) * (height + 4))
+        UI.Stripe(row, { stripe = index, columns = 1, left = true }, height)
+        row.button = UI.Button(row, 80, 22)
+        row.button:SetPoint("RIGHT", -UI.CELL_INSET, 0)
+        row.button:SetText("Unhide")
+        row.button:SetScript("OnClick", function() ns.Quests:Unhide(row.id) end)
+        row.name = UI.FontString(row)
+        row.name:SetPoint("LEFT", UI.CELL_INSET, 0)
+        row.name:SetPoint("RIGHT", row.button, "LEFT", -12, 0)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+        rows[index] = row
+        return row
+    end
+    local function render()
+        local list, key = ns.Quests:Hidden(), ns.db.hideClick
+        for index, quest in ipairs(list) do
+            local row = rows[index] or build(index)
+            row.id = quest.id
+            row.name:SetText(quest.title)
+            row:Show()
+        end
+        for index = #list + 1, #rows do rows[index]:Hide() end
+        empty:SetText(key == "off" and "Nothing hidden."
+            or ("Nothing hidden. %s-click a quest that needs attention to hide it."):format(key == "alt" and "Alt" or "Ctrl"))
+        empty:SetShown(#list == 0)
+        all:SetShown(#list > 1)
+        local bottom = y - math.max(#list, 1) * (height + 4)
+        all:ClearAllPoints()
+        all:SetPoint("TOPLEFT", UI.PAD, bottom - 10)
+        if panel.hcSetBottom then panel.hcSetBottom(bottom - 48) end
+        return bottom - 48
+    end
+    UI.OnRefresh(panel, render)
+    ns.HiddenChanged = function() if panel.hcRefreshAll then panel.hcRefreshAll() end end
+    panel.hiddenRows = rows
+    return render()
 end
 
 HC.Settings:NewPage({ name = "Quests", description = "What the list shows and how it looks.", tabs = {
     { name = "List", build = listTab },
     { name = "Display", build = displayTab },
     { name = "Clicks and items", build = mouseTab },
+    { name = "Hidden", build = hiddenTab },
 } })

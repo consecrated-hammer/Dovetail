@@ -6,6 +6,9 @@ local _, ns = ...
 local Quests = { count = 0, list = {} }
 ns.Quests = Quests
 
+local FREQUENCY = Enum and Enum.QuestFrequency or {}
+local DAILY, WEEKLY = FREQUENCY.Daily or 1, FREQUENCY.Weekly or 2
+
 local function title(questID)
     return C_QuestLog.GetTitleForQuestID(questID) or ("Quest " .. questID)
 end
@@ -58,7 +61,7 @@ end
 -- Blizzard's bonus section also holds a scenario's bonus steps, which aren't
 -- quests. So in a scenario it stays on screen and does the whole job.
 function Quests:HasBonus()
-    return ns.TASKS and ns.db.bonusObjectives and not (ns.db.hideBlizzard and inScenario()) or false
+    return ns.TASKS and not (ns.db.hideBlizzard and inScenario()) or false
 end
 
 function Quests.TaskSeconds(questID)
@@ -70,25 +73,32 @@ function Quests.TaskSeconds(questID)
 end
 
 -- As Blizzard's sections do it: everything around the player, then the world
--- quests being tracked, wherever they are.
+-- quests being tracked, wherever they are. One the game tracked by itself, by
+-- a click on the map, only lasts outside its area while it has the focus.
+local function stays(questID)
+    local automatic = Enum and Enum.QuestWatchType and Enum.QuestWatchType.Automatic or 0
+    return not C_QuestLog.GetQuestWatchType or C_QuestLog.GetQuestWatchType(questID) ~= automatic
+        or Quests:Focused() == questID
+end
+
 local function tasks()
     local list, seen = {}, {}
     if not ns.TASKS or not GetTaskInfo then return list end
-    local world, bonus = ns.db.worldQuests, Quests:HasBonus()
+    local bonus = Quests:HasBonus()
     local function add(questID, kind, watched)
         if not questID or seen[questID] then return end
         local inArea, _, count, name = GetTaskInfo(questID)
-        if not count or not (inArea or watched) then return end
+        if not count or not (inArea or watched and stays(questID)) then return end
         seen[questID] = true
         list[#list + 1] = { id = questID, kind = kind, watched = watched, count = count, name = name }
     end
     for _, questID in ipairs(GetTasksTable and GetTasksTable() or {}) do
         local isWorld = C_QuestLog.IsWorldQuest and C_QuestLog.IsWorldQuest(questID)
         local watched = C_QuestLog.GetQuestWatchType and C_QuestLog.GetQuestWatchType(questID) ~= nil or false
-        if isWorld and world then add(questID, "world", watched)
+        if isWorld then add(questID, "world", watched)
         elseif not isWorld and bonus and not watched then add(questID, "bonus", false) end
     end
-    for index = 1, world and C_QuestLog.GetNumWorldQuestWatches and C_QuestLog.GetNumWorldQuestWatches() or 0 do
+    for index = 1, C_QuestLog.GetNumWorldQuestWatches and C_QuestLog.GetNumWorldQuestWatches() or 0 do
         add(C_QuestLog.GetQuestIDForWorldQuestWatchIndex(index), "world", true)
     end
     return list
@@ -127,11 +137,18 @@ local function addTask(quest, task)
     end
 end
 
--- Changes when a clock should appear or go, or bonus objectives move between
--- this list and Blizzard's. Everything else about them comes with an event.
+-- Changes when the player enters or leaves a quest's area, a clock should
+-- appear or go, or bonus objectives move between this list and Blizzard's.
+-- Leaving can come without an event, or with one sent before the game's own
+-- answer changes, so it's watched for. Everything else comes with an event.
 function Quests:TaskKey()
     if not ns.TASKS then return "" end
-    local key = { tostring(self:HasBonus()) }
+    local key = {}
+    for _, questID in ipairs(GetTasksTable and GetTaskInfo and GetTasksTable() or {}) do
+        if GetTaskInfo(questID) then key[#key + 1] = questID end
+    end
+    table.sort(key) -- the game's order isn't fixed
+    key[#key + 1] = tostring(self:HasBonus())
     for _, quest in ipairs(self.list) do
         if quest.task == "world" and self.TaskSeconds(quest.id) then key[#key + 1] = quest.id end
     end
@@ -240,7 +257,9 @@ end
 function Quests:Attention()
     local found, order, key = {}, {}, {}
     if not ns.db.attention then return found, "", order end
+    local hidden = ns.Char().hidden
     local function mark(questID, field, value)
+        if hidden[questID] then return end
         if not found[questID] then found[questID] = {}; order[#order + 1] = questID end
         found[questID][field] = value
         key[#key + 1] = questID .. field .. (field == "popup" and value or "")
@@ -310,19 +329,23 @@ end
 -- Applies the filters and the limit to a sorted list. Pinned, focused, urgent
 -- and current guide quests pass every filter; the limit never cuts the focused
 -- or urgent ones. World quests and bonus objectives pass both: they're already
--- only what's around the player or tracked.
+-- only what's around the player or tracked. Each kind of quest has its own switch.
 local function trim(list, here)
     local db, focus = ns.db, Quests:Focused()
-    if db.zoneOnly or db.guideOnly or db.hideLow then
-        local near, kept = db.zoneOnly and onMap(), {}
-        for _, quest in ipairs(list) do
-            local pass = not db.guideOnly
-            if near and not (quest.zone == here or near[quest.id]) then pass = false end
-            if db.hideLow and C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(quest.id) then pass = false end
-            if pass or quest.attention or quest.task or quest.pinned or quest.guide or quest.id == focus then kept[#kept + 1] = quest end
-        end
-        list = kept
+    local near, passed = db.zoneOnly and onMap(), {}
+    local function passes(quest)
+        if quest.attention then return true end
+        if db.attention and db.attentionOnly then return false end
+        if quest.task then return db[quest.task == "world" and "worldQuests" or "bonusObjectives"] end
+        if quest.pinned or quest.guide or quest.id == focus then return true end
+        if db.guideOnly or quest.daily and not db.dailies or quest.weekly and not db.weeklies then return false end
+        if near and not (quest.zone == here or near[quest.id]) then return false end
+        return not (db.hideLow and C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(quest.id))
     end
+    for _, quest in ipairs(list) do
+        if passes(quest) then passed[#passed + 1] = quest end
+    end
+    list = passed
     if db.maxQuests > 0 and #list > db.maxQuests then
         local kept = {}
         for index, quest in ipairs(list) do
@@ -342,7 +365,7 @@ end
 -- opens, objectives }, for urgent ones attention with ready, offer or starter,
 -- and for world quests and bonus objectives task = "world" | "bonus".
 function Quests:Build()
-    local db, pinned = ns.db, ns.Char().pinned
+    local db, pinned, hidden = ns.db, ns.Char().pinned, ns.Char().hidden
     local byID, order, watched = {}, {}, {}
     local zone
     for index = 1, (C_QuestLog.GetNumQuestLogEntries() or 0) do
@@ -358,7 +381,7 @@ function Quests:Build()
     end
     local wanted, seen = {}, {}
     local function want(questID)
-        if questID and not seen[questID] then
+        if questID and not seen[questID] and not hidden[questID] then
             seen[questID] = true
             wanted[#wanted + 1] = questID
         end
@@ -395,6 +418,8 @@ function Quests:Build()
             distance = db.sort == "distance" and distance(questID) or 0, inLog = known.info and true or false,
         }
         quest.opens = quest.inLog
+        local frequency = known.info and known.info.frequency
+        quest.daily, quest.weekly = frequency == DAILY, frequency == WEEKLY
         if taskByID[questID] then addTask(quest, taskByID[questID]) end
         if db.attention then flagAttention(quest, needs[questID], known.info) end
         list[#list + 1] = quest
@@ -539,8 +564,44 @@ function Quests:Rewards(questID)
     return out
 end
 
+-- Hides a quest from the list until it's unhidden, taken or handed in.
+-- The title is kept because an offered quest has none to look up later.
+function Quests:Hide(questID, name)
+    ns.Char().hidden[questID] = name or title(questID)
+    ns.Print(("Hidden: %s. Unhide it in settings, under Quests, Hidden."):format(ns.Char().hidden[questID]))
+    ns.Refresh()
+    if ns.HiddenChanged then ns.HiddenChanged() end
+end
+
+-- No questID unhides them all.
+function Quests:Unhide(questID)
+    if questID then ns.Char().hidden[questID] = nil else ns.Char().hidden = {} end
+    ns.Refresh()
+    if ns.HiddenChanged then ns.HiddenChanged() end
+end
+
+-- { id, title }, by title.
+function Quests:Hidden()
+    local out = {}
+    for id, name in pairs(ns.Char().hidden) do out[#out + 1] = { id = id, title = tostring(name) } end
+    table.sort(out, function(a, b)
+        if a.title ~= b.title then return a.title < b.title end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- A hidden quest that's taken, dropped or handed in starts afresh. World quests
+-- come and go with their area, so only handing one in counts.
+function Quests:HiddenDone(questID, turnedIn)
+    if not questID or not ns.Char().hidden[questID] then return end
+    if not turnedIn and C_QuestLog.IsQuestTask and C_QuestLog.IsQuestTask(questID) then return end
+    ns.Char().hidden[questID] = nil
+    if ns.HiddenChanged then ns.HiddenChanged() end
+end
+
 -- Drops folds and pins for quests no longer in the log.
 function Quests:Forget(questID)
     local char = ns.Char()
-    char.pinned[questID], char.folded[questID] = nil, nil
+    char.pinned[questID], char.folded[questID], char.opened[questID] = nil, nil, nil
 end

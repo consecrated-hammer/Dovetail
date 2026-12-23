@@ -48,7 +48,8 @@ function Setup:Ask()
     ns.db.askedEllesmere = true
     HC.Dialog:Confirm({
         title = "Two quest lists",
-        text = "Turn off Ellesmere's quest tracker? This applies to all your characters and reloads the UI.",
+        text = "Dovetail shows your quests on Zygor's window. Turn off Ellesmere's quest tracker, so you only have one list?"
+            .. "\n\nThis applies to all your characters and reloads the UI.",
         accept = "Turn off", cancel = "Keep both", onAccept = turnOff,
     })
 end

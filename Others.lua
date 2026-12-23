@@ -4,7 +4,8 @@ local _, ns = ...
 -- when it isn't. The tracker is managed by Edit Mode, so it is never
 -- hidden or updated from here: only its quest sections go transparent and stop
 -- taking clicks. Scenario, achievement and recipe tracking stay as they were.
--- World quests and bonus objectives go only while this list shows them.
+-- World quests and bonus objectives go too, filtered out of this list or not.
+-- Only a scenario keeps the bonus section.
 
 local Others = { blizzard = false }
 ns.Others = Others
@@ -15,7 +16,7 @@ local hooked, mouse, alphas, muted, owner = {}, {}, {}, {}, nil
 
 local function wanted()
     local names = { QUESTS[1], QUESTS[2] }
-    if ns.TASKS and ns.db.worldQuests then names[#names + 1] = "WorldQuestObjectiveTracker" end
+    if ns.TASKS then names[#names + 1] = "WorldQuestObjectiveTracker" end
     if ns.Quests:HasBonus() then names[#names + 1] = "BonusObjectiveTracker" end
     return names
 end

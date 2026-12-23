@@ -1,8 +1,9 @@
 # Dovetail
 
 An addon for Retail and WoW Forever that docks a collapsible quest list to the bottom of
-Zygor's guide window, using Zygor's own colours and font. It isn't made by or
-affiliated with Zygor, and ships none of Zygor's files. "Zygor" is their
+Zygor's guide window, using Zygor's own colours and font. It's unofficial, and
+isn't made by, affiliated with or endorsed by Zygor. It doesn't include or
+change any of Zygor's files or guides. "Zygor" is their
 trademark, so keep it out of the addon's name and logo, and only use it to say
 what the addon works with.
 

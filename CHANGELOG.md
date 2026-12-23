@@ -7,21 +7,30 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
+## [1.0.0] - 2026-12-23
 
-- Works on Retail as well as WoW Forever.
-- World quests and bonus objectives on Retail, with time left, rewards in the tooltip and a switch for each.
-- Quest list docked to Zygor's window, with collapsing, pins, focus, item buttons and settings.
-- Drag the outer edge to set the height, even past the last quest.
-- Only this zone, and a limit on how many quests show.
-- Small filter bar with an on/off dot for each: Tracked, Zone, Guide and No grey, with Nearest on the right.
-- Highlight, or move up, the quests in Zygor's current step.
-- Collapses automatically in combat, dungeons and raids.
-- Nearest first, and hide low-level quests.
-- Blizzard's quest list can show as well.
-- Needs attention: timed quests, pop-ups, auto-complete quests and items that start a quest go to the top.
-- The game's quest icons. Click one to focus its quest, and resize them in settings.
-- How many of the listed quests are ready to hand in, such as 4 / 16.
-- Right-click opens the quest log and Shift-right-click opens the menu, or the other way round.
-- Settings gear in the header, and a corner handle that resizes the list and Zygor's window together.
-- Asks once whether to turn off Ellesmere's quest tracker.
+The first release. Your guide window and your quest list have been glued, clamped and left overnight to set. No nails were harmed.
+
+### One window
+
+- Your quest list joins onto Zygor's guide window, on Retail and WoW Forever, and matches its colours and font.
+- Drag the outer edge to set how tall it can get. It grows and shrinks with your quests up to that, or stays that tall if you turn off Fit to quests. Drag the corner to widen the list and Zygor's window together.
+- Collapse it with a click, or have it collapse by itself in combat, dungeons and raids.
+- Blizzard's quest list steps aside. You can have both if you miss it.
+- The gear in the header opens settings, and the ! beside it opens your quest log. The quest log button rests during combat, which is more than your healer gets to do.
+
+### Your quests
+
+- A small filter bar for tracked quests, this zone, quests in your guide step and hiding the grey ones, plus nearest first.
+- Its More menu shows or hides dailies, weeklies, world quests, bonus objectives and quests that need attention. Collapse objectives leaves just the quest titles.
+- World quests and bonus objectives join the list on Retail as you reach them, and leave when you do. World quests you're tracking stay put.
+- Quests in Zygor's current step are highlighted, and can move to the top.
+- Timed quests, pop-ups and items that start a quest go to the top, so you find out before the timer does. Ctrl-click one to hide it, and bring it back from the Hidden tab in settings.
+- The header counts how many quests are ready to hand in, such as 4 / 16.
+
+### Still a proper quest list
+
+- Click a quest to focus it, right-click for the quest log, or Shift-right-click for a menu. You can swap these around.
+- Usable quest items get their own buttons beside the list.
+- If you use EllesmereUI's quest tracker, Dovetail asks once whether to turn it off.
+- `/dt debug` opens a report to paste into a bug report. It leaves out your character and realm names.

@@ -9,7 +9,7 @@ local function equal(actual, expected, label)
     end
 end
 
-local meta = { Version = "0.1.0" }
+local meta = { Version = "1.0.0" }
 for line in io.lines(TOC) do
     local key, value = line:match("^## (X%-Dovetail[%w-]+): (.-)%s*$")
     if key then meta[key] = value end
@@ -109,11 +109,12 @@ equal(ns.DEFAULTS.show, "all", "shows every quest out of the box")
 equal(ns.DEFAULTS.zoneOnly, true, "in this zone only")
 equal(ns.DEFAULTS.sort, "distance", "nearest first")
 -- The checks below start from the plainest view.
-DovetailDB = { show = "tracked", zoneOnly = false, sort = "tracked" }
+DovetailDB = { show = "tracked", zoneOnly = false, sort = "tracked", fixedHeight = true }
 local fire = ns.loader.scripts.OnEvent
 fire(ns.loader, "ADDON_LOADED", NAME)
 fire(ns.loader, "PLAYER_LOGIN")
 local S, panel = ns.Dock, ns.Dock.panel
+equal(ns.db.fixedHeight, nil, "the old fixed height goes"); equal(ns.db.fitHeight, true, "and the list fits its quests")
 panel.SetParent = function(self, parent) self.parent = parent end
 -- A child is visible only while Zygor's window is.
 panel.IsVisible = function(self) return self.shown and (self.parent == UIParent or self.parent:IsVisible()) end
@@ -256,6 +257,46 @@ for index, chip in ipairs(chips) do
     wow.Click(chip); equal(chip.filter.get(), not before, "chip " .. index .. " flips")
     wow.Click(chip); equal(chip.filter.get(), before, "chip " .. index .. " flips back")
 end
+-- More: kinds of quest, and whatever didn't fit
+local function more(text)
+    local open = ns.HammerCore.Menu.Open
+    local list
+    ns.HammerCore.Menu.Open = function(_, items) list = items end
+    wow.Click(panel.bar.more)
+    ns.HammerCore.Menu.Open = open
+    for _, item in ipairs(list) do if item.text == text then return item end end
+end
+local function lit() return panel.bar.more.dot.vertex[2] == 0.85 end
+panel.bar.more.dot.SetVertexColor = chips[1].dot.SetVertexColor
+ns.Refresh(); equal(lit(), false, "nothing hidden behind More")
+equal(more("World quests") ~= nil, RETAIL, "world quests are Retail's"); equal(more("Bonus objectives") ~= nil, RETAIL, "bonus ones too")
+for _, case in ipairs({ { "Daily quests", 1 }, { "Weekly quests", 2 } }) do
+    log[2].frequency = case[2]
+    more(case[1]).func(); assert(not texts():find("Wolves", 1, true), case[1] .. " can go"); equal(lit(), true, "and More lights")
+    ns.db.maxQuests = 0; assert(texts():find("Harvest", 1, true), "others stay"); equal(ns.Quests.total, 2, "still counted as hidden")
+    focus = 1; ns.Refresh(); assert(texts():find("Wolves", 1, true), "a focused one stays"); focus = 0
+    more(case[1]).func(); assert(texts():find("Wolves", 1, true), "and come back")
+end
+log[2].frequency = nil
+-- Collapse objectives
+local open = texts()
+more("Collapse objectives").func()
+equal(texts(), "Westfall|[12] Harvest|Elwynn|[5] Wolves", "only titles are left"); equal(lit(), false, "nothing is hidden, so More stays unlit")
+wow.Click(row("[5] Wolves").fold)
+assert(texts():find("Wolves slain", 1, true), "the arrow opens one"); assert(not texts():find("Ready", 1, true), "and only that one")
+wow.Click(row("Elwynn")); assert(texts():find("Elwynn (1)", 1, true), "headings still fold"); wow.Click(row("Elwynn (1)"))
+more("Collapse objectives").func(); equal(texts(), open, "all come back")
+more("Collapse objectives").func(); assert(not texts():find("Wolves slain", 1, true), "it starts collapsed again")
+local objectives = ns.Quests.list[1].objectives
+objectives[#objectives + 1] = { text = "5:00", timer = 300, state = "alert" }
+S:Layout(ns.Quests.list); assert(texts():find("5:00", 1, true), "a clock stays"); assert(not texts():find("Ready", 1, true), "without the rest")
+more("Collapse objectives").func(); equal(texts(), open, "back to normal")
+equal(more("Only quests in this zone"), nil, "a filter that fits isn't repeated")
+local wide = S.width
+S.width = 60; S:PaintBar(); equal(chips[2].shown, false, "a narrow window pushes filters off")
+equal(more("Only quests in this zone").checked, false, "into the menu")
+S.width = wide; S:PaintBar(); equal(chips[2].shown, true, "until there's room")
+
 local tall = panel.height
 ns.db.filterBar = false; ns.Refresh()
 equal(panel.bar.shown, false, "the bar can go"); equal(tall - panel.height, 17, "and takes its room")
@@ -303,13 +344,13 @@ equal(panel.height, 370, "as you drag")
 cursor = 5000; run("OnUpdate"); equal(ns.db.maxHeight, 120, "and stops at the smallest size")
 run("OnMouseUp"); equal(grip.scripts.OnUpdate, nil, "letting go stops it")
 ns.db.maxHeight = 320
-equal(ns.db.fixedHeight, false, "a long list isn't fixed")
 S.content = 100; S:Fit(false); local short = panel.height; assert(short < 200, "short lists shrink")
-cursor = 500; run("OnMouseDown", "LeftButton"); cursor = 500 - (300 - short); run("OnUpdate"); run("OnMouseUp")
-equal(panel.height, 300, "dragging past the last quest leaves blank space"); equal(ns.db.fixedHeight, true, "and keeps it")
-S.content = 2000; S:Fit(false); equal(panel.height, 300, "at the same height for a long list")
-S.content = 100; S:Fit(false); cursor = 500; run("OnMouseDown", "LeftButton"); cursor = 2000; run("OnUpdate"); run("OnMouseUp")
-equal(ns.db.fixedHeight, false, "dragging back up frees it"); ns.db.maxHeight = 320
+cursor = 500; run("OnMouseDown", "LeftButton"); cursor = 500 - (300 - short); run("OnUpdate")
+equal(panel.height, 300, "dragging past the last quest shows the new limit"); run("OnMouseUp")
+equal(ns.db.maxHeight, 300, "which is kept"); equal(panel.height, short, "and the list fits its quests again")
+S.content = 2000; S:Fit(false); equal(panel.height, 300, "growing up to the limit")
+ns.db.fitHeight = false; S.content = 100; S:Fit(false); equal(panel.height, 300, "or it stays that tall")
+ns.db.fitHeight, ns.db.maxHeight = true, 320
 ns.db.dragHeight = false; ns.Refresh(); equal(grip.shown, false, "the grip can be turned off")
 ns.db.dragHeight = true; ns.Refresh()
 
@@ -339,6 +380,50 @@ equal(row("- Report").hover.shown, true, "and the other objective"); equal(row("
 equal(layer.shown, true, "the click layer covers it"); equal(layer.points[1][2], UIParent, "without anchoring to the list")
 equal(layer.attributes.type2, "macro", "right-click goes to the log"); equal(layer.attributes["shift-type2"], nil, "shift doesn't")
 equal(ns.Clicks.proxy.attributes.clickbutton1, QuestLogMicroButton, "by Blizzard's button")
+do
+    local wolves = row("[5] Wolves") or row("[12] Harvest")
+    local id, spots = wolves.quest.id, ns.Clicks.spots
+    S:Unhover(true); S:Hover(id)
+    for _, name in ipairs({ "icon", "fold" }) do
+        ns.Clicks:Cover(wolves.quest, { x = 0, top = 50, width = 50, height = 20 }, "MEDIUM", 11,
+            { [name] = { x = 1, top = 50, width = 16, height = 16, part = wolves[name] } })
+        equal(spots[name].shown, true, name .. " has its own secure button")
+        equal(spots[name == "icon" and "fold" or "icon"].shown, false, "and only it")
+        equal(spots[name].attributes.type2, "macro", "right-click there opens the log")
+        equal(spots[name].attributes.type1, nil, "left-click isn't Blizzard's")
+        assert(spots[name].level == nil or spots[name].level > S.panel:GetFrameLevel() + 20, "above the " .. name)
+        if name == "fold" then
+            local key = ns.Char().folded[id]
+            local quest = wolves.quest
+            spots.fold.scripts.PostClick(spots.fold, "LeftButton"); assert(ns.Char().folded[id] ~= key, "the arrow folds")
+            spots.fold.quest = quest -- no pointer here, so the refresh let go of it
+            spots.fold.scripts.PostClick(spots.fold, "LeftButton"); equal(ns.Char().folded[id], key, "and unfolds")
+            spots.fold.quest = quest
+            spots.fold.scripts.PostClick(spots.fold, "RightButton"); equal(ns.Char().folded[id], key, "right-click doesn't")
+        else
+            local was = focus
+            spots.icon.scripts.PostClick(spots.icon, "LeftButton"); assert(focus ~= was, "the icon focuses")
+            spots.icon.quest = wolves.quest
+            spots.icon.scripts.PostClick(spots.icon, "LeftButton"); equal(focus, was, "and unfocuses")
+        end
+    end
+    S:Hover(id); S:Unhover(true); equal(spots.fold.shown, false, "gone with the pointer")
+    local title
+    for i = 1, S.used do if S.rows[i].isTitle and S.rows[i].quest.id == id then title = S.rows[i] end end
+    local keep = { S.panel.view.GetTop, S.panel.view.GetBottom, title.fold.GetLeft, title.fold.GetTop }
+    local y = 90
+    S.panel.view.GetTop, S.panel.view.GetBottom = function() return 100 end, function() return 0 end
+    title.fold.GetLeft, title.fold.GetTop = function() return 7 end, function() return y end
+    equal(S:Spots(id).fold.x, 7, "placed over the arrow"); equal(S:Spots(id).fold.part, title.fold, "that arrow")
+    y = 110; equal(S:Spots(id).fold, nil, "not once it scrolls off the top")
+    y = 5; equal(S:Spots(id).fold, nil, "or the bottom")
+    S.panel.view.GetTop, S.panel.view.GetBottom, title.fold.GetLeft, title.fold.GetTop = unpack(keep, 1, 4)
+    local menu, opened = S.QuestMenu, nil
+    S.QuestMenu = function(_, quest) opened = quest.id end
+    S:Click(wolves.quest, "RightButton"); equal(opened, id, "a missed right-click still opens the menu")
+    S.QuestMenu = menu
+    layer = hover("- Wolves slain: 3/8")
+end
 equal(layer.attributes.type1, nil, "left stays ours")
 layer.scripts.PostClick(layer, "LeftButton"); equal(focus, 1, "and focuses"); layer.scripts.PostClick(layer, "LeftButton")
 QuestObjectiveTracker.GetExistingBlock = function(_, id) return id == 1 and block or nil end
@@ -420,8 +505,55 @@ layer = hover("Lost Dog"); equal(layer.shown, false, "with nothing over it"); S:
 wow.Click(panel.header); tick(); equal(select(2, pop:GetPoint(1)), QuestObjectiveTracker, "folding sends it home")
 equal(pop.height, 68, "at its own size"); equal(pop.mouseEnabled, false, "and out of the way")
 wow.Click(panel.header); popups = {}; QuestObjectiveTracker.usedBlocks.AutoQuestPopUpBlockTemplate = nil; tick()
+clocks = { { questID = 3, questTimer = 272 } }; tick()
+more("Only needs attention").func(); equal(texts(), "Needs attention|[11] Spare|Time left: 4:32|- Oats: 0/1", "only what needs attention")
+equal(lit(), true, "More lights"); more("Needs attention").func()
+assert(texts():find("Wolves", 1, true), "it can't hide everything"); equal(more("Only needs attention").disabled, true, "with the group off")
+more("Needs attention").func(); more("Only needs attention").func(); clocks = {}; tick()
 ns.db.attention = false; bag = { 51 }; event("BAG_UPDATE_DELAYED"); tick(); assert(not texts():find("Torn", 1, true), "all of it is optional")
 ns.db.attention, bag = true, {}; event("BAG_UPDATE_DELAYED"); tick()
+
+-- Ctrl-click hides one that needs attention until it's unhidden
+local ctrl, alt = false, false
+IsControlKeyDown = function() return ctrl end; IsAltKeyDown = function() return alt end
+local hidden, said = ns.Char().hidden, nil
+local realPrint = ns.Print; ns.Print = function(text) said = text end
+clocks = { { questID = 3, questTimer = 272 } }; tick()
+layer = hover("[11] Spare"); ctrl = true; layer.scripts.PostClick(layer, "LeftButton")
+assert(not texts():find("Spare", 1, true), "it goes: " .. texts()); equal(hidden[3], "Spare", "by name")
+assert(said:find("Hidden: Spare", 1, true), "and says where to find it")
+ns.db.show = "all"; ns.Refresh(); assert(not texts():find("Spare", 1, true), "from every view"); ns.db.show = "tracked"
+wow.Click(row("[5] Wolves")); equal(hidden[1], nil, "other quests aren't hidden"); if focus ~= 0 then focus = 0 end
+ns.Quests:Unhide(3); tick(); assert(texts():find("Spare", 1, true), "and comes back")
+S:Unhover(true); wow.Click(row("[11] Spare").icon); equal(hidden[3], "Spare", "its icon hides it too"); ns.Quests:Unhide(3)
+wow.Click(row("[11] Spare").fold); equal(hidden[3], "Spare", "and its arrow"); ns.Quests:Unhide(3)
+layer = ns.Clicks.spots.fold; layer.quest = row("[11] Spare").quest; layer.scripts.PostClick(layer, "LeftButton")
+equal(hidden[3], "Spare", "covered or not"); ns.Quests:Unhide(3)
+ns.db.hideClick = "off"; wow.Click(row("[11] Spare")); equal(hidden[3], nil, "unless it's off"); focus = 0
+ns.db.hideClick = "alt"; wow.Click(row("[11] Spare")); equal(hidden[3], nil, "or on Alt"); focus = 0
+alt = true; wow.Click(row("[11] Spare")); equal(hidden[3], "Spare", "then Alt does it"); ctrl, alt, ns.db.hideClick = false, false, "ctrl"
+event("QUEST_TURNED_IN", 3); equal(hidden[3], nil, "handing it in forgets it")
+clocks = {}; bag = { 51 }; event("BAG_UPDATE_DELAYED"); tick()
+S:Unhover(true); ctrl = true; wow.Click(row("Torn Note")); equal(hidden[51], "Torn Note", "an item's quest hides")
+event("BAG_UPDATE_DELAYED"); tick(); assert(not texts():find("Torn", 1, true), "and stays hidden")
+event("QUEST_ACCEPTED", 51); equal(hidden[51], nil, "until it's taken")
+ctrl, bag = false, {}; event("BAG_UPDATE_DELAYED"); tick()
+pop:ClearAllPoints(); pop:SetPoint("TOPLEFT", QuestObjectiveTracker, "TOPLEFT", 1, 2)
+QuestObjectiveTracker.usedBlocks.AutoQuestPopUpBlockTemplate = { ["50OFFER"] = pop }
+popups = { { 50, "OFFER" } }; tick(); equal(pop.mouseEnabled, true, "Blizzard's pop-up takes clicks")
+ctrl = true; event("MODIFIER_STATE_CHANGED", "LCTRL", 1); equal(pop.mouseEnabled, false, "but not a Ctrl-click")
+wow.Click(row("Lost Dog")); equal(hidden[50], "Lost Dog", "which hides it"); ctrl = false; event("MODIFIER_STATE_CHANGED", "LCTRL", 0); tick()
+equal(pop.mouseEnabled, false, "and its block stays out of the way"); equal(select(2, pop:GetPoint(1)), QuestObjectiveTracker, "at home")
+-- Each has a button in settings
+hidden[3] = "Spare"
+local page = ns.HammerCore.Settings
+SlashCmdList.DOVETAIL(""); page:Select("Quests", "Hidden")
+local list = page.pages.Quests.bodies.Hidden.content.hiddenRows
+equal(list[1].name:GetText() .. list[2].name:GetText(), "Lost DogSpare", "settings lists them")
+wow.Click(list[1].button); equal(hidden[50], nil, "one at a time"); equal(hidden[3], "Spare", "leaving the rest")
+equal(list[1].name:GetText(), "Spare", "the list closes up"); equal(list[2].shown, false, "with nothing left over")
+ns.Quests:Unhide(); equal(next(ns.Char().hidden), nil, "or all at once"); equal(list[1].shown, false, "and it's empty")
+page:Hide(); popups = {}; QuestObjectiveTracker.usedBlocks.AutoQuestPopUpBlockTemplate = nil; tick(); ns.Print = realPrint
 
 -- Items: placed outside combat only
 equal(ns.Items.shown, 1, "one quest has an item")
@@ -528,6 +660,16 @@ do
         hover("Fires"); equal(over.shown, false, "a bonus objective opens nothing")
         focus = 0; wow.Click(row("Fires")); equal(focus, 60, "but can be focused"); focus = 0; S:Unhover(true)
 
+        here = {}; tick()
+        equal(texts(), "World quests|Boss|- Win: 0/1", "leaving the area drops them without an event")
+        local kind = C_QuestLog.GetQuestWatchType
+        C_QuestLog.GetQuestWatchType = function(id) return kind(id) and 0 end
+        focus = 51; ns.Refresh(); assert(texts():find("Boss", 1, true), "one the game tracked stays while focused")
+        focus = 0; ns.Refresh(); assert(not texts():find("Boss", 1, true), "then goes")
+        C_QuestLog.GetQuestWatchType = kind
+        here = { 60, 50 }; tick(); assert(texts():find("Race", 1, true) and texts():find("Fires", 1, true), "back in the area")
+        builds = 0; here = { 50, 60 }; tick(); equal(builds, 0, "their order alone changes nothing")
+
         ns.Quests:SetWatched(51, false); equal(gone, 51, "stop tracking")
         assert(not texts():find("Boss", 1, true), "drops one that's elsewhere")
         gone = nil; event("QUEST_WATCH_LIST_CHANGED", 51, true); event("QUEST_WATCH_LIST_CHANGED", 50, true)
@@ -540,11 +682,15 @@ do
         equal(WorldQuestObjectiveTracker.alpha, 0, "world quests stay here")
         combat, scenario = false, false; tick()
         equal(BonusObjectiveTracker.alpha, 0, "and back again"); assert(texts():find("Fires", 1, true), "with the objective")
-        ns.db.worldQuests = false; ns.Refresh()
-        equal(WorldQuestObjectiveTracker.alpha, 1, "switched off, Blizzard keeps them")
-        equal(title.HeaderButton.mouseEnabled, true, "with their clicks")
-        assert(not texts():find("Race", 1, true), "and this list doesn't")
-        ns.db.worldQuests = true
+        more("World quests").func()
+        equal(WorldQuestObjectiveTracker.alpha, 0, "filtered out, Blizzard's don't pop up instead")
+        assert(not texts():find("Race", 1, true) and texts():find("Fires", 1, true), "only world quests go")
+        more("Bonus objectives").func(); assert(not texts():find("Fires", 1, true), "bonus objectives have their own switch")
+        equal(BonusObjectiveTracker.alpha, 0, "and stay out of Blizzard's list")
+        more("World quests").func(); more("Bonus objectives").func()
+        assert(texts():find("Race", 1, true) and texts():find("Fires", 1, true), "both come back")
+        ns.db.hideBlizzard = false; ns.Refresh(); equal(WorldQuestObjectiveTracker.alpha, 1, "Blizzard's list has them")
+        equal(title.HeaderButton.mouseEnabled, true, "with their clicks"); ns.db.hideBlizzard = true; ns.Refresh()
     end
     here, watch = {}, {}
     ns.db.show, ns.db.guideOnly, ns.db.maxQuests = show, only, limit
@@ -574,6 +720,8 @@ local Dialog = ns.HammerCore.Dialog
 Dialog:Dismiss(); Dialog.current = nil
 ns.Setup:Ask(); equal(Dialog.current, nil, "nothing to ask without it")
 on = true; ns.Setup:Ask(); assert(Dialog.current, "asks when it's running")
+equal(Dialog.frame.title:GetText(), "Dovetail: Two quest lists", "saying who's asking")
+assert(Dialog.frame.text:GetText():find("^Dovetail"), "twice"); equal(Dialog.frame.logo.shown, true, "with its icon")
 equal(ns.db.askedEllesmere, true, "and remembers asking")
 Dialog.current.onAccept(); equal(state, 0, "yes turns it off"); equal(saved, 1, "saves"); equal(reloads, 1, "and reloads")
 Dialog:Dismiss(); Dialog.current = nil; ns.Setup:Ask(); equal(Dialog.current, nil, "only once")
@@ -582,6 +730,21 @@ Dialog:Dismiss(); Dialog.current = nil; ns.Setup:Ask(); equal(Dialog.current, ni
 SlashCmdList.DOVETAIL("")
 panel.header.gear.scripts.OnClick(panel.header.gear)
 equal(ns.HammerCore.Settings:IsShown(), true, "the gear opens settings")
+do
+    local log, Clicks = panel.header.log, ns.Clicks
+    log.GetLeft, log.GetTop, log.IsVisible = function() return 100 end, function() return 200 end, function() return true end
+    ns.Refresh(); equal(log.shown, true, "the quest log button is on by default")
+    log.scripts.OnEnter(log)
+    equal(Clicks.log.shown, true, "a secure button covers it"); equal(Clicks.log.attributes.type1, "click", "and clicks")
+    equal(Clicks.log.attributes.clickbutton1, QuestLogMicroButton, "Blizzard's quest log button")
+    equal(Clicks.log.points[1][2], UIParent, "without anchoring to the list")
+    log.scripts.OnLeave(log); equal(Clicks.log.shown, true, "covering it isn't leaving it")
+    S.fighting, ns.Items.lastCall = true, true; S:Check(); ns.Items.lastCall = false
+    equal(Clicks.log.shown, false, "gone as a fight starts")
+    S.fighting = false; S:Check(); equal(Clicks.log.shown, true, "back after it")
+    Clicks.log.scripts.OnLeave(Clicks.log); equal(Clicks.log.shown, false, "and gone with the pointer")
+    ns.db.logButton = false; ns.Refresh(); equal(log.shown, false, "the setting hides it"); ns.db.logButton = true; ns.Refresh()
+end
 SlashCmdList.DOVETAIL("")
 equal(ns.HammerCore.Settings:IsShown(), true, "the bare command opens settings")
 local Settings = ns.HammerCore.Settings
@@ -596,6 +759,7 @@ ns.db.zygorHidden = "hide"; Settings:Select("Window"); equal(with:GetChecked(), 
 with.scripts.OnClick(with); equal(ns.db.zygorHidden, "stay", "off keeps the list")
 with.scripts.OnClick(with); equal(ns.db.zygorHidden, "hide", "on hides it")
 for _, case in ipairs({ { "groupByZone", "Quests", "List", "Current zone first", "hcCheckbox" },
+    { "attention", "Quests", "List", "Only needs attention", "hcCheckbox" },
     { "icons", "Quests", "Display", "Icon size", "hcSlider" },
     { "items", "Quests", "Clicks and items", "Item size", "hcSlider" } }) do
     local key, page, tab, label, control = unpack(case)
@@ -604,6 +768,20 @@ for _, case in ipairs({ { "groupByZone", "Quests", "List", "Current zone first",
         equal(setting(page, tab, label)[control].enabled, on, label .. " follows " .. key)
     end
 end
+-- The debug report carries the settings and what's listed, and no names
+ns.db.attention, ns.db.leftClick, ns.Char().hidden[3] = true, "log", "Spare"; ns.Refresh()
+local report = ns.HammerCore.DiagnosticReport()
+assert(report:find("  leftClick=log (default focus)", 1, true), "changed settings stand out: " .. report)
+assert(report:find("iconSize=16", 1, true) or report:find("  iconSize=", 1, true), "the rest are there")
+for key in pairs(ns.DEFAULTS) do assert(report:find(key .. "=", 1, true), key .. " is in the report") end
+assert(report:find("  1: ", 1, true) and report:find("Hidden: 1", 1, true), "quests by number")
+for _, name in ipairs({ "Tester", "Realm", "Spare", "Wolves" }) do assert(not report:find(name, 1, true), "no names: " .. name) end
+assert(not report:find("Failed", 1, true) and not report:find("failed", 1, true), report)
+local guide = ns.Quests.Guide; ns.Quests.Guide = function() error("broken") end
+report = ns.HammerCore.DiagnosticReport(); ns.Quests.Guide = guide
+assert(report:find("Failed: ", 1, true) and report:find("leftClick=", 1, true), "one broken part leaves the rest")
+if os.getenv("SHOW") then io.stderr:write(report, "\n") end
+ns.db.leftClick = "focus"; ns.Quests:Unhide()
 -- The short command is listed with the core ones
 equal(ns.HammerCore.Commands:Sections()[1].entries[2].usage, "/dt", "/dt is listed under the full command")
  equal(_G.SLASH_DOVETAIL2, "/dt", "and it works")

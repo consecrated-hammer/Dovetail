@@ -37,6 +37,50 @@ local function modifier()
     return IsShiftKeyDown and IsShiftKeyDown() and "shift-" or ""
 end
 
+-- What a left-click on the icon or the fold arrow does.
+local SPOTS = {
+    icon = function(quest) ns.Quests:ToggleFocus(quest.id) end,
+    fold = function(quest) ns.Dock:Fold(quest.id) end,
+}
+
+-- True while the modifier that hides a quest is down.
+function Clicks:Hiding()
+    local key = ns.db.hideClick
+    local down = key == "ctrl" and IsControlKeyDown or key == "alt" and IsAltKeyDown
+    return down and down() and true or false
+end
+
+local function secure()
+    local b = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+    b:Hide()
+    b:RegisterForClicks("AnyUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:EnableMouseWheel(true)
+    b:SetScript("OnMouseWheel", function(_, delta) ns.Dock:Wheel(delta) end)
+    return b
+end
+
+local function glow(b, on)
+    if b.part and b.part.glow then b.part.glow:SetShown(on) end
+end
+
+local function buildSpot(left)
+    local b = secure()
+    b:SetScript("OnEnter", function(self)
+        glow(self, true)
+        if self.quest then ns.Dock:Hover(self.quest.id) end
+    end)
+    b:SetScript("OnLeave", function(self) glow(self, false); ns.Dock:Unhover(true) end)
+    b:SetScript("PostClick", function(self, mouse)
+        local quest, prefix = self.quest, modifier()
+        if not quest then return end
+        if mouse == "LeftButton" then return ns.Dock:HideClick(quest) or left(quest) end
+        if mouse ~= "RightButton" or prefix and self:GetAttribute(prefix .. "type2") then return end
+        ns.Dock:Click(quest, mouse)
+    end)
+    return b
+end
+
 local function overlay()
     if Clicks.button then return Clicks.button end
     local proxy = CreateFrame("Button", PROXY, UIParent, "SecureActionButtonTemplate")
@@ -45,12 +89,7 @@ local function overlay()
     proxy:SetAttribute("type1", "click")
     proxy:SetSize(1, 1)
     proxy:EnableMouse(false)
-    local b = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
-    b:Hide()
-    b:RegisterForClicks("AnyUp")
-    b:SetAttribute("useOnKeyDown", false)
-    b:EnableMouseWheel(true)
-    b:SetScript("OnMouseWheel", function(_, delta) ns.Dock:Wheel(delta) end)
+    local b = secure()
     b:SetScript("OnEnter", function(self) if self.quest then ns.Dock:Hover(self.quest.id) end end)
     b:SetScript("OnLeave", function() ns.Dock:Unhover(true) end)
     -- Whatever isn't a protected action is an ordinary click on the list.
@@ -60,8 +99,42 @@ local function overlay()
         if prefix and self:GetAttribute(prefix .. which) then return end
         if self.quest then ns.Dock:Click(self.quest, mouse) end
     end)
-    Clicks.proxy, Clicks.button = proxy, b
+    Clicks.proxy, Clicks.button, Clicks.spots = proxy, b, {}
+    for name, left in pairs(SPOTS) do Clicks.spots[name] = buildSpot(left) end
     return b
+end
+
+local function put(b, quest, area, strata, level)
+    b.quest = quest
+    b:SetFrameStrata(strata)
+    b:SetFrameLevel(level)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", area.x, area.top)
+    b:SetSize(area.width, area.height)
+    b:Show()
+end
+
+-- The header's quest log button. A secure one lies over it while the pointer is
+-- there, so nothing protected is left on the list when a fight starts.
+function Clicks:CoverLog(area, strata, level)
+    if InCombatLockdown() or not _G.QuestLogMicroButton then return end
+    local b = self.log
+    if not b then
+        b = secure()
+        b:EnableMouseWheel(false)
+        b:SetAttribute("type1", "click")
+        b:SetScript("OnEnter", function() ns.Dock:LogHover(true) end)
+        b:SetScript("OnLeave", function() ns.Dock:LogHover(false) end)
+        self.log = b
+    end
+    b:SetAttribute("clickbutton1", _G.QuestLogMicroButton)
+    put(b, nil, area, strata, level)
+end
+
+function Clicks:HideLog()
+    local b = self.log
+    if not b or not b:IsShown() or InCombatLockdown() and not ns.Items.lastCall then return end
+    b:Hide()
 end
 
 -- What a plain left-click has to do through Blizzard: kind, value.
@@ -79,10 +152,21 @@ function Clicks:Hide()
     if not self:Shown() or InCombatLockdown() and not ns.Items.lastCall then return end
     self.button.quest = nil
     self.button:Hide()
+    for _, spot in pairs(self.spots) do glow(spot, false); spot.quest, spot.part = nil, nil; spot:Hide() end
+end
+
+local function rightAction(b, log)
+    local plain = ns.db.rightClick == "log"
+    for prefix, on in pairs({ [""] = plain, ["shift-"] = not plain }) do
+        on = on and log
+        b:SetAttribute(prefix .. "type2", on and "macro" or nil)
+        b:SetAttribute(prefix .. "macrotext2", on and ("/click " .. PROXY .. " LeftButton") or nil)
+    end
 end
 
 -- area: { x, top, width, height } in screen units, or nil when out of sight.
-function Clicks:Cover(quest, area, strata, level)
+-- spots: the same for the quest's icon and fold arrow, which lie higher.
+function Clicks:Cover(quest, area, strata, level, spots)
     if InCombatLockdown() then return end
     if not quest or not area or saved[quest.id] then return self:Hide() end
     local kind, value = leftAction(quest)
@@ -100,19 +184,20 @@ function Clicks:Cover(quest, area, strata, level)
     self.proxy:SetAttribute("clickbutton1", log)
     -- With Shift down that title would untrack the quest instead of opening it.
     self.proxy:SetAttribute("shift-clickbutton1", log and _G.QuestLogMicroButton or nil)
-    local plain = ns.db.rightClick == "log"
-    for prefix, on in pairs({ [""] = plain, ["shift-"] = not plain }) do
-        on = on and log
-        b:SetAttribute(prefix .. "type2", on and "macro" or nil)
-        b:SetAttribute(prefix .. "macrotext2", on and ("/click " .. PROXY .. " LeftButton") or nil)
+    rightAction(b, log)
+    put(b, quest, area, strata, level)
+    for name, spot in pairs(self.spots) do
+        local place = log and spots and spots[name]
+        if place then
+            if spot.part ~= place.part then glow(spot, false) end
+            spot.part = place.part
+            rightAction(spot, log)
+            put(spot, quest, place, strata, level + 15) -- over the icon and arrow
+        else
+            spot.quest = nil
+            spot:Hide()
+        end
     end
-    b.quest = quest
-    b:SetFrameStrata(strata)
-    b:SetFrameLevel(level)
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", area.x, area.top)
-    b:SetSize(area.width, area.height)
-    b:Show()
 end
 
 -- ── Blizzard's pop-ups ────────────────────────────────────────────────────
@@ -180,7 +265,8 @@ function Clicks:Popups(areaFor, strata, level)
                 if muted then
                     -- Not in this list: leave Blizzard's own pop-up on screen.
                     block:SetIgnoreParentAlpha(not ns.db.attention)
-                    block:EnableMouse(area and true or not ns.db.attention)
+                    -- A click that hides the quest is for the row underneath.
+                    block:EnableMouse(not ns.db.attention or area and not self:Hiding() or false)
                 else
                     block:SetIgnoreParentAlpha(false)
                 end
