@@ -27,7 +27,7 @@ from the list wait until the fight ends.
 | File | Job |
 | --- | --- |
 | `Quests.lua` | Reads and sorts the quest log, and does the quest actions |
-| `Dock.lua` | The window: docking, rows, folding, menus |
+| `Dock.lua` | The window: docking, rows, folding, menus, hiding Zygor by place |
 | `Items.lua` | Secure quest item buttons, changed only outside combat |
 | `Clicks.lua` | Clicks that need Blizzard's own buttons, and its pop-ups |
 | `Others.lua` | Hides and restores Blizzard's list |

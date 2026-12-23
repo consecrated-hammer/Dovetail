@@ -951,13 +951,56 @@ function Dock:Dock(frame)
     return true
 end
 
+-- The setting for where the player is, or nil out in the world.
+local PLACES = { party = "inDungeon", raid = "inRaid", pvp = "inBattleground" }
+if ns.TASKS then PLACES.scenario, PLACES.arena = "inDelve", "inArena" end
+local MYTHIC = { [23] = "inMythic", [8] = "inKeystone" } -- it's 8 once the key starts
+
+function Dock:Place()
+    local _, kind = nil, nil
+    if IsInInstance then _, kind = IsInInstance() end
+    if kind == "party" and ns.TASKS and GetInstanceInfo then
+        return MYTHIC[select(3, GetInstanceInfo())] or PLACES.party
+    end
+    return PLACES[kind]
+end
+
+-- Hides Zygor's window where the settings say to, and brings it back after.
+-- It goes through Zygor's own toggle, so its action bar follows. Zygor saves
+-- being hidden, so what was hidden from here is saved too, by Zygor profile:
+-- logging out in a dungeon mustn't lose the window for good. Opening it by hand
+-- lasts for the visit, and a window that was already closed stays closed.
+function Dock:AutoHide()
+    local zgv, frame = ns.Zygor()
+    if not zgv or not zgv.initialized or not zgv.ToggleFrame then return end
+    if type(ns.db.zygorHid) ~= "table" then ns.db.zygorHid = {} end
+    local hid, keys = ns.db.zygorHid, zgv.db and zgv.db.keys
+    local profile = keys and keys.profile or "?"
+    local place = self:Place()
+    if not place or ns.db[place] ~= "hide" then place = nil end
+    if place ~= self.hiding then self.hiding, self.opened = place, nil end
+    local shown = frame:IsShown()
+    if hid[profile] and shown then hid[profile], self.opened = nil, true end
+    local hide = place and shown and not self.opened
+    local show = not place and hid[profile]
+    if not hide and not show then return end
+    -- Zygor's action bar can make the window protected. The next check retries.
+    if InCombatLockdown() and frame:IsProtected() then return end
+    hid[profile] = hide and true or nil
+    zgv:ToggleFrame()
+end
+
+-- Whether a place is what's keeping the window away.
+function Dock:AutoHidden()
+    local _, frame = ns.Zygor()
+    return self.hiding and frame and not frame:IsShown() and true or false
+end
+
 -- Why the list is folding itself right now, if it is. A place outranks a
 -- fight, so opening the list in a dungeon lasts for the whole visit.
 function Dock:FoldReason()
-    local _, kind = nil, nil
-    if IsInInstance then _, kind = IsInInstance() end
-    if ns.db.foldRaid and kind == "raid" then return "raid" end
-    if ns.db.foldDungeon and kind == "party" then return "dungeon" end
+    local place = self:Place()
+    if place and ns.db[place] == "collapse" then return place end
     if ns.db.foldCombat and self.fighting then return "combat" end
     return nil
 end
@@ -1109,6 +1152,7 @@ end
 -- Runs a few times a second. Zygor rebuilds its window on a skin change and
 -- resizes it with every step, so watching is sturdier than hooking it.
 function Dock:Check(force)
+    self:AutoHide()
     local _, frame = ns.Zygor()
     local shown = frame and frame:IsVisible() and true or false
     local active = ns.db.enabled and frame and (shown or ns.db.zygorHidden == "stay") and true or false
@@ -1119,7 +1163,8 @@ function Dock:Check(force)
         if not active and self.panel then self.panel:Hide(); self:Clear() end
     end
     self:CheckLog()
-    ns.Others:Update(active)
+    -- Hiding Zygor is for a clear screen, so Blizzard's quests stay away too.
+    ns.Others:Update(active or ns.db.enabled and not ns.db.blizzardInstead and self:AutoHidden())
     if not active then
         -- Buttons that couldn't be hidden during a fight.
         if ns.Items.pending and self.panel and not InCombatLockdown() then self:Clear() end

@@ -23,8 +23,15 @@ ns.DEFAULTS = {
     guideMark = true,         -- tint the quests in Zygor's current step
     guideFirst = false,
     foldCombat = false,
-    foldDungeon = false,
-    foldRaid = false,
+    -- What happens in each place: open | collapse | hide (Zygor's window too).
+    inDungeon = "open",
+    inMythic = "open",        -- Retail, as are Mythic+, delves and arenas
+    inKeystone = "open",
+    inRaid = "open",
+    inDelve = "open",
+    inBattleground = "open",
+    inArena = "open",
+    blizzardInstead = false,  -- Blizzard's quests come back while a place hides Zygor
     maxQuests = 0,            -- 0 shows every quest
     groupByZone = true,
     currentZoneFirst = true,
@@ -60,6 +67,10 @@ ns.TASKS = C_AddOns and C_AddOns.GetAddOnMetadata
 ns.MIN_HEIGHT, ns.MAX_HEIGHT = 120, 800
 
 local WHATS_NEW = {
+    { version = "1.1.0", date = "2026-12-24", items = {
+        { title = "Hide Zygor by place", text = "Dungeons, raids and battlegrounds can each collapse the quest list or hide Zygor's window, and it comes back when you leave. Retail also has Mythic, Mythic+, delves and arenas." },
+        { title = "Visibility page", text = "Everything about when the list shows or collapses is now on Visibility in settings." },
+    } },
     { version = "1.0.0", date = "2026-12-23", items = {
         { title = "One window", text = "Your quest list joins onto Zygor's guide window. Drag the outer edge or corner to resize it, or click the ! beside the gear for your quest log." },
         { title = "Filter bar", text = "Switch between tracked quests, this zone, guide quests and no grey ones, or sort by nearest. More has switches for urgent, daily, weekly and world quests, and can collapse objectives to leave just the titles." },
@@ -167,6 +178,12 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         -- dev3 had one choice covering Ellesmere's list too.
         if ns.db.otherLists ~= nil then ns.db.hideBlizzard = ns.db.otherLists == "hide" end
         ns.db.otherLists, ns.db.hideEllesmere, ns.db.dragWidth, ns.db.fixedHeight = nil, nil, nil, nil
+        -- 1.0.0 could only collapse, and had one switch for every dungeon.
+        if ns.db.foldDungeon then
+            for _, key in ipairs({ "inDungeon", "inMythic", "inKeystone" }) do ns.db[key] = ns.db[key] or "collapse" end
+        end
+        if ns.db.foldRaid then ns.db.inRaid = ns.db.inRaid or "collapse" end
+        ns.db.foldDungeon, ns.db.foldRaid = nil, nil
         for key, value in pairs(ns.DEFAULTS) do
             if type(ns.db[key]) ~= type(value) then ns.db[key] = value end
         end

@@ -46,28 +46,33 @@ local function reset(panel, y, name, keys)
     return nextY
 end
 
-HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits and when it shows." }, function(panel, y)
-    _, y = UI.Header(panel, "Show", y)
-    y = check(panel, y, "Quest list", "Show the list on Zygor's window.", "enabled")
+-- When things show, on HammerCore's own Visibility page.
+HC.spec.visibility = function(panel, y)
+    local function place(label, hint, key)
+        y = choice(panel, y, label, hint, key, { "open", "collapse", "hide" }, { "Leave open", "Collapse list", "Hide Zygor" })
+    end
+    _, y = UI.Header(panel, "Quest list", y)
+    y = check(panel, y, "Show quest list", "On Zygor's window.", "enabled")
     y = check(panel, y, "Hide Blizzard's quest list", "Only while this one shows.", "hideBlizzard")
     _, y = UI.Check(panel, "Hide with Zygor", "Off keeps the list up when Zygor's window closes.", y,
         function() return ns.db.zygorHidden == "hide" end,
         function(on) ns.db.zygorHidden = on and "hide" or "stay"; ns.Refresh() end)
     y = check(panel, y, "Hide when empty", "No quests, no window.", "hideEmpty")
-    _, y = UI.Header(panel, "Position and size", y)
-    y = choice(panel, y, "Position", "Auto swaps sides when there's no room.", "side",
-        { "auto", "below", "above" }, { "Auto", "Below", "Above" })
-    y = slider(panel, y, "Gap", "Space between the two windows.", "gap", 0, 20, 1)
-    y = slider(panel, y, "Height", "The tallest it gets, in pixels.", "maxHeight", ns.MIN_HEIGHT, ns.MAX_HEIGHT, 10)
-    y = check(panel, y, "Fit to quests", "Grows and shrinks, up to Height.", "fitHeight")
-    y = check(panel, y, "Drag to resize", "Drag the outer edge, or the corner for width too.", "dragHeight")
-    _, y = UI.Header(panel, "Collapse automatically", y)
-    y = check(panel, y, "In combat", "Opens again afterwards.", "foldCombat")
-    y = check(panel, y, "In dungeons", "Opens again when you leave.", "foldDungeon")
-    y = check(panel, y, "In raids", "Opens again when you leave.", "foldRaid")
-    return reset(panel, y, "window", { "enabled", "hideBlizzard", "zygorHidden", "hideEmpty", "side", "gap", "maxHeight",
-        "fitHeight", "dragHeight", "foldCombat", "foldDungeon", "foldRaid" })
-end)
+    y = check(panel, y, "Collapse in combat", "Opens again afterwards.", "foldCombat")
+    _, y = UI.Header(panel, "By place", y)
+    place("Dungeons", "Until you leave.", "inDungeon")
+    if ns.TASKS then
+        place("Mythic dungeons", "Until you leave, or start a key.", "inMythic")
+        place("Mythic+", "From when the key starts.", "inKeystone")
+    end
+    place("Raids", "Until you leave.", "inRaid")
+    if ns.TASKS then place("Delves and scenarios", "Until you leave.", "inDelve") end
+    place("Battlegrounds", "Until you leave.", "inBattleground")
+    if ns.TASKS then place("Arenas", "Until you leave.", "inArena") end
+    y = check(panel, y, "Blizzard's list instead", "Where Zygor is hidden.", "blizzardInstead")
+    return reset(panel, y, "visibility", { "enabled", "hideBlizzard", "zygorHidden", "hideEmpty", "foldCombat", "inDungeon", "inMythic",
+        "inKeystone", "inRaid", "inDelve", "inBattleground", "inArena", "blizzardInstead" })
+end
 
 local function listTab(panel, y)
     local row
@@ -202,3 +207,14 @@ HC.Settings:NewPage({ name = "Quests", description = "What the list shows and ho
     { name = "Clicks and items", build = mouseTab },
     { name = "Hidden", build = hiddenTab },
 } })
+
+HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits, and its size." }, function(panel, y)
+    _, y = UI.Header(panel, "Position and size", y)
+    y = choice(panel, y, "Position", "Auto swaps sides when there's no room.", "side",
+        { "auto", "below", "above" }, { "Auto", "Below", "Above" })
+    y = slider(panel, y, "Gap", "Space between the two windows.", "gap", 0, 20, 1)
+    y = slider(panel, y, "Height", "The tallest it gets, in pixels.", "maxHeight", ns.MIN_HEIGHT, ns.MAX_HEIGHT, 10)
+    y = check(panel, y, "Fit to quests", "Grows and shrinks, up to Height.", "fitHeight")
+    y = check(panel, y, "Drag to resize", "Drag the outer edge, or the corner for width too.", "dragHeight")
+    return reset(panel, y, "window", { "side", "gap", "maxHeight", "fitHeight", "dragHeight" })
+end)

@@ -109,11 +109,14 @@ equal(ns.DEFAULTS.show, "all", "shows every quest out of the box")
 equal(ns.DEFAULTS.zoneOnly, true, "in this zone only")
 equal(ns.DEFAULTS.sort, "distance", "nearest first")
 -- The checks below start from the plainest view.
-DovetailDB = { show = "tracked", zoneOnly = false, sort = "tracked", fixedHeight = true }
+DovetailDB = { show = "tracked", zoneOnly = false, sort = "tracked", fixedHeight = true,
+    foldDungeon = true, foldRaid = true }
 local fire = ns.loader.scripts.OnEvent
 fire(ns.loader, "ADDON_LOADED", NAME)
 fire(ns.loader, "PLAYER_LOGIN")
 local S, panel = ns.Dock, ns.Dock.panel
+for _, key in ipairs({ "inDungeon", "inMythic", "inKeystone", "inRaid" }) do equal(ns.db[key], "collapse", key .. " keeps 1.0.0's choice") end
+equal(ns.db.inDelve, "open", "other places stay open"); equal(ns.db.foldDungeon, nil, "and the old switches go")
 equal(ns.db.fixedHeight, nil, "the old fixed height goes"); equal(ns.db.fitHeight, true, "and the list fits its quests")
 panel.SetParent = function(self, parent) self.parent = parent end
 -- A child is visible only while Zygor's window is.
@@ -306,7 +309,7 @@ ns.db.filterBar = true; ns.Refresh()
 local kind = "none"
 IsInInstance = function() return kind ~= "none", kind end
 local function event(name, ...) S.events.scripts.OnEvent(S.events, name, ...) end
-ns.db.foldCombat, ns.db.foldDungeon, ns.db.foldRaid = true, true, true
+ns.db.foldCombat = true
 combat = true; event("PLAYER_REGEN_DISABLED")
 equal(panel.height, 22, "folds in combat"); equal(ns.Items.pending, false, "item buttons hide in time")
 equal(ns.Items.shown, 0, "with the list")
@@ -321,7 +324,53 @@ combat = false; event("PLAYER_REGEN_ENABLED")
 kind = "raid"; tick(); equal(panel.height, 22, "folds in raids")
 kind = "none"; tick(); assert(panel.height > 60, "opens on leaving")
 equal(ns.Char().folded.all, nil, "your own fold is untouched")
-ns.db.foldCombat, ns.db.foldDungeon, ns.db.foldRaid = false, false, false; ns.Refresh()
+ns.db.foldCombat = false
+for _, key in ipairs({ "inDungeon", "inMythic", "inKeystone", "inRaid" }) do ns.db[key] = "open" end; ns.Refresh()
+
+-- Hiding Zygor by place
+do
+    local zygor, difficulty, toggles, protected = ZGV.Frame, 1, 0, false
+    GetInstanceInfo = function() return "Somewhere", kind, difficulty end
+    zygor.IsProtected = function() return protected end
+    ZGV.db.keys = { profile = "Default" }
+    ZGV.ToggleFrame = function(self) toggles = toggles + 1; self.Frame:SetShown(not self.Frame:IsShown()) end
+    local function go(where, level) kind, difficulty = where, level or 1; tick() end
+    local function is(shown, why) equal(zygor:IsShown() and true or false, shown, why) end
+    ns.db.inDungeon = "hide"
+    go("party"); is(true, "waits for Zygor to finish loading"); ZGV.initialized = true
+    tick(); is(false, "a dungeon hides Zygor"); equal(S.active, false, "and the list with it")
+    equal(QuestObjectiveTracker.alpha, 0, "Blizzard's quests stay away")
+    ns.db.blizzardInstead = true; ns.Refresh(); equal(QuestObjectiveTracker.alpha, 1, "unless you want them")
+    ns.db.blizzardInstead = false; ns.Refresh()
+    tick(); equal(toggles, 1, "once"); go("none"); is(true, "it's back outside"); equal(S.active, true, "with the list")
+    equal(next(ns.db.zygorHid), nil, "nothing left to restore")
+
+    go("party"); zygor:Show(); tick(); tick(); is(true, "opening it by hand lasts")
+    zygor:Hide(); tick(); go("none"); is(false, "closing it by hand does too")
+    go("party"); go("none"); is(false, "one already closed isn't opened")
+    zygor:Show(); tick()
+
+    go("party"); S.hiding, S.opened = nil, nil; tick(); is(false, "still hidden after a reload inside")
+    S.hiding = nil; go("none"); is(true, "logging in outside brings it back")
+
+    go("party"); ns.db.inDungeon = "open"; ns.Refresh(); is(true, "so does changing the setting")
+    ns.db.inDungeon = "hide"; go("none")
+    combat, protected = true, true; go("party"); is(true, "a protected window waits out the fight")
+    combat = false; tick(); is(false, "then hides")
+    combat = true; go("none"); is(false, "and waits to come back"); combat, protected = false, false; tick(); is(true, "then does")
+
+    ns.db.inKeystone = "hide"; ns.db.inDungeon = "open"
+    go("party", 23); is(true, "a Mythic dungeon has its own setting")
+    go("party", 8); is(not ns.TASKS, "a started key hides it, on Retail"); go("none")
+    ns.db.inKeystone = "open"
+    for place, key in pairs({ raid = "inRaid", pvp = "inBattleground", scenario = "inDelve", arena = "inArena" }) do
+        ns.db[key] = "hide"; go(place)
+        is(not (ns.TASKS or place == "raid" or place == "pvp"), key .. " follows its setting")
+        ns.db[key] = "open"; go("none"); is(true, "back after " .. place)
+    end
+    go("neighborhood"); is(true, "housing isn't a place to hide")
+    go("none")
+end
 
 -- Blizzard's list as well
 ns.db.hideBlizzard = false; ns.Refresh()
@@ -748,16 +797,23 @@ end
 SlashCmdList.DOVETAIL("")
 equal(ns.HammerCore.Settings:IsShown(), true, "the bare command opens settings")
 local Settings = ns.HammerCore.Settings
-for _, page in ipairs({ "Window", "Quests" }) do Settings:Select(page) end
+for _, page in ipairs({ "Window", "Quests", "Visibility" }) do Settings:Select(page) end
+do
+    local names = {}
+    for index = 1, 3 do names[index] = Settings:Ordered()[index].name end
+    equal(table.concat(names, ", "), "Quests, Window, Visibility", "pages in order")
+end
 local _, problem = next(ns.HammerCore.Settings.errors)
 equal(problem, nil, "every settings page builds")
 local function setting(page, tab, label) return assert(Settings.pages[page].bodies[tab].hcRows[label], label) end
 ns.db.maxHeight = 447; Settings:Select("Window")
 equal(setting("Window", "Window", "Height").hcValueBox:GetText(), "447", "a height fits its box")
-local with = setting("Window", "Window", "Hide with Zygor").hcCheckbox
-ns.db.zygorHidden = "hide"; Settings:Select("Window"); equal(with:GetChecked(), true, "hides with Zygor")
+local with = setting("Visibility", "Visibility", "Hide with Zygor").hcCheckbox
+ns.db.zygorHidden = "hide"; Settings:Select("Visibility"); equal(with:GetChecked(), true, "hides with Zygor")
 with.scripts.OnClick(with); equal(ns.db.zygorHidden, "stay", "off keeps the list")
 with.scripts.OnClick(with); equal(ns.db.zygorHidden, "hide", "on hides it")
+equal(Settings.pages.Visibility.bodies.Visibility.hcRows["Mythic+"] ~= nil, ns.TASKS, "Mythic+ is offered on Retail only")
+assert(setting("Visibility", "Visibility", "Raids"), "raids on both")
 for _, case in ipairs({ { "groupByZone", "Quests", "List", "Current zone first", "hcCheckbox" },
     { "attention", "Quests", "List", "Only needs attention", "hcCheckbox" },
     { "icons", "Quests", "Display", "Icon size", "hcSlider" },

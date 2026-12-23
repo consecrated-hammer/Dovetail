@@ -7,6 +7,15 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
+You know where the dungeon is. You're standing in it.
+
+- Dungeons, raids and battlegrounds can each hide Zygor's window, collapse the quest list or leave everything alone. Retail also has Mythic dungeons, Mythic+, delves and arenas.
+- Zygor comes back when you leave. Open it yourself while you're in there and it stays open until you go.
+- Blizzard's quests stay hidden along with Zygor. If you'd rather have them in its place, turn on Blizzard's list instead.
+- Everything about when the list shows or collapses has moved to Visibility in settings. Your old collapse choices came along for the ride.
+
 ## [1.0.0] - 2026-12-23
 
 The first release. Your guide window and your quest list have been glued, clamped and left overnight to set. No nails were harmed.

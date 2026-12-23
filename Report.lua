@@ -38,6 +38,7 @@ local function window(add)
     add("Quest list: " .. (not panel and "not built" or (panel:IsVisible() and "shown" or "hidden")
         .. (", %s x %s"):format(round(panel:GetWidth()), round(panel:GetHeight()))))
     add("Docked: " .. tostring(Dock.side or "no") .. (Dock.standing and ", in place of Zygor" or ""))
+    add("Place: " .. (Dock:Place() or "world") .. (Dock:AutoHidden() and ", hiding Zygor" or ""))
     if panel then
         local reason = Dock:FoldReason()
         add("Collapsed: " .. yes(Dock:Folded()) .. (reason and " (" .. reason .. ")" or ""))
