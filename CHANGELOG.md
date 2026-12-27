@@ -7,6 +7,8 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-27
+
 Free-standing furniture. No wall required.
 
 - Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Choose it under Quest window in settings, or type `/dt standalone`.
