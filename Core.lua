@@ -44,7 +44,11 @@ ns.DEFAULTS = {
     logButton = true,         -- opens the quest log, beside the gear
     showLevel = true,
     difficultyColour = true,
+    showDistance = false,     -- yards, beside the title
     progressColour = true,
+    progressBars = true,
+    completeFlash = true,     -- a glow as an objective or quest is finished
+    completeSound = "off",    -- off | quests | all (objectives too)
     hideFinished = false,
     collapseObjectives = false, -- titles only; a quest's arrow opens it
     textSize = 0,             -- 0 follows Zygor
@@ -58,6 +62,9 @@ ns.DEFAULTS = {
     rightClick = "log",       -- log | menu; Shift does the other
     hideClick = "ctrl",       -- ctrl | alt | off; hides a quest that needs attention
     tooltips = true,
+    tooltipRewards = true,
+    tooltipParty = true,      -- the group's progress
+    wowhead = true,           -- a link in the quest menu
     items = true,
     itemSize = 26,
     itemSide = "auto",        -- auto | left | right
@@ -72,6 +79,13 @@ ns.MIN_HEIGHT, ns.MAX_HEIGHT = 120, 800
 ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
+    { version = "1.3.0", date = "2026-12-27", items = {
+        { title = "Progress bars", text = "Objectives with something to count have a thin bar that fills as you go." },
+        { title = "A flash for finishing", text = "Objectives and quests glow as you complete them. There's an optional sound too, under Quests, Display in settings." },
+        { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items, and how your party is getting on." },
+        { title = "Wowhead links", text = "Right-click menus have a Wowhead link, ready to copy." },
+        { title = "Distance", text = "Titles can show how far away a quest is. Turn it on under Quests, Display in settings." },
+    } },
     { version = "1.2.0", date = "2026-12-27", items = {
         { title = "Standalone window", text = "Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Choose it under Quest window in settings, or type /dt standalone, then drag the header to move it. It can dock whenever Zygor opens." },
         { title = "Tidier settings", text = "Settings that belong together now sit together, and Quest window is one choice instead of three switches. Yours are all kept." },

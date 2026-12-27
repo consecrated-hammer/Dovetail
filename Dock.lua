@@ -8,7 +8,7 @@ local HC = ns.HammerCore
 local Dock = { rows = {}, used = 0, offset = 0 }
 ns.Dock = Dock
 
-local HEADER, PAD, MIN_VIEW, CORNER, TUCK, GRIP, BAR = 22, 8, 60, 7, 9, 6, 15
+local HEADER, PAD, MIN_VIEW, CORNER, TUCK, GRIP, BAR, BARLINE = 22, 8, 60, 7, 9, 6, 15, 3
 local LOG_ICON = "UI-HUD-MicroMenu-Questlog-"
 local MEDIA = "Interface\\AddOns\\Dovetail\\Textures\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -230,6 +230,8 @@ local function build(parent)
     panel.tuck.fill = texture(panel.tuck, "BACKGROUND")
     panel.tuck.fill:SetAllPoints()
 
+    panel.pulse = CreateFrame("Frame", nil, panel) -- drives the glows, only while there are any
+
     panel.back = texture(panel, "BACKGROUND")
     panel.back:SetPoint("TOPLEFT")
     panel.back:SetPoint("BOTTOMRIGHT", 0, CORNER)
@@ -403,7 +405,24 @@ end
 
 -- ── Rows ──────────────────────────────────────────────────────────────────
 
+local function rewardLines(quest)
+    local rewards, picks = ns.Quests:Rewards(quest.id)
+    -- Still loading: the ticker draws the tooltip again once it's here.
+    if not rewards then Dock.awaiting = quest.id; return end
+    if #rewards > 0 then GameTooltip:AddLine(_G.QUEST_REWARDS or "Rewards", 1, 0.82, 0) end
+    for _, text in ipairs(rewards) do GameTooltip:AddLine(text, 1, 1, 1) end
+    if #picks > 0 then GameTooltip:AddLine("Choose one", 1, 0.82, 0) end
+    for _, text in ipairs(picks) do GameTooltip:AddLine(text, 1, 1, 1) end
+end
+
+local function partyLines(quest)
+    local lines = ns.Quests:Party(quest.id)
+    if #lines > 0 then GameTooltip:AddLine("Party progress", 1, 0.82, 0) end
+    for _, line in ipairs(lines) do GameTooltip:AddLine(line.text, line.r, line.g, line.b, true) end
+end
+
 local function tooltip(quest)
+    Dock.awaiting = nil
     if not ns.db.tooltips then return end
     local panel, owner = Dock.panel, nil
     for i = 1, Dock.used do
@@ -426,11 +445,8 @@ local function tooltip(quest)
             GameTooltip:AddLine("- " .. obj.text, c[1], c[2], c[3], true)
         end
     end
-    if quest.task then
-        local rewards = ns.Quests:Rewards(quest.id)
-        if #rewards > 0 then GameTooltip:AddLine(_G.QUEST_REWARDS or "Rewards", 1, 0.82, 0) end
-        for _, text in ipairs(rewards) do GameTooltip:AddLine(text, 1, 1, 1) end
-    end
+    if ns.db.tooltipParty then partyLines(quest) end
+    if ns.db.tooltipRewards then rewardLines(quest) end
     if quest.task and not quest.opens then
         GameTooltip:AddLine("Right-click for options", 0.5, 0.5, 0.5)
     elseif quest.offer and not ns.db.hideBlizzard then
@@ -697,6 +713,15 @@ local function acquire()
         row.hover:Hide()
         row.guide = texture(row, "BACKGROUND")
         row.guide:SetAllPoints()
+        row.flash = texture(row, "BORDER")
+        row.flash:SetAllPoints()
+        row.flash:SetBlendMode("ADD")
+        row.track = texture(row, "ARTWORK")
+        row.track:SetHeight(BARLINE)
+        row.track:SetVertexColor(1, 1, 1, 0.12)
+        row.fill = texture(row, "OVERLAY")
+        row.fill:SetPoint("TOPLEFT", row.track)
+        row.fill:SetHeight(BARLINE)
         row.focus = texture(row, "ARTWORK")
         row.focus:SetPoint("TOPLEFT", 0, -1)
         row.focus:SetPoint("BOTTOMLEFT", 0, 1)
@@ -704,6 +729,10 @@ local function acquire()
         row.text = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         row.text:SetJustifyH("LEFT")
         row.text:SetJustifyV("TOP")
+        row.yards = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        row.yards:SetJustifyH("RIGHT")
+        row.yards:SetWordWrap(false)
+        row.yards:SetTextColor(0.6, 0.6, 0.6)
         row.fold = CreateFrame("Button", nil, row)
         row.fold:SetSize(16, 16)
         row.fold:SetPoint("TOPRIGHT", -4, 0)
@@ -723,7 +752,7 @@ local function acquire()
         row.icon = buildIcon(row)
         Dock.rows[Dock.used] = row
     end
-    row.quest, row.group, row.isTitle = nil, nil, false
+    row.quest, row.group, row.isTitle, row.glow = nil, nil, false, nil
     local level = Dock.panel:GetFrameLevel() + SMALL
     row.fold:SetFrameLevel(level)
     row.icon:SetFrameLevel(level)
@@ -731,17 +760,33 @@ local function acquire()
     row.hover:Hide()
     row.focus:Hide()
     row.guide:Hide()
+    row.flash:Hide()
+    row.track:Hide()
+    row.fill:Hide()
+    row.yards:Hide()
     row.fold:Hide()
     return row
 end
 
 -- icon: the size of the quest icon this row has to fit, if it has one.
-local function place(row, text, indent, y, size, bold, foldable, folded, icon)
+-- yards: whether it has a distance. Its space never changes, so a title doesn't
+-- rewrap as the player walks.
+local function place(row, text, indent, y, size, bold, foldable, folded, icon, yards)
     local width = Dock.width
+    local top, right = -math.max(2, icon and math.floor((icon + 4 - size) / 2) or 0), foldable and 24 or PAD
     setFont(row.text, size, bold)
     row.text:ClearAllPoints()
-    row.text:SetPoint("TOPLEFT", indent, -math.max(2, icon and math.floor((icon + 4 - size) / 2) or 0))
-    row.text:SetWidth(math.max(20, width - indent - (foldable and 24 or PAD)))
+    row.text:SetPoint("TOPLEFT", indent, top)
+    if yards then
+        right = 24 -- in one column, arrow or not
+        setFont(row.yards, math.max(7, size - 1), false)
+        row.yards:ClearAllPoints()
+        row.yards:SetPoint("TOPRIGHT", -right, top - 1)
+        row.yards:SetWidth(size * 4)
+        row.yards:Show()
+        right = right + size * 4 + 4
+    end
+    row.text:SetWidth(math.max(20, width - indent - right))
     row.text:SetText(text)
     local height = math.ceil(math.max(row.text:GetStringHeight() or 0, size)) + 4
     if icon then height = math.max(height + 1, icon + 4) end
@@ -778,6 +823,114 @@ local function objectiveColour(obj)
         return 1 - 0.5 * p, 0.65 + 0.2 * p, 0.3
     end
     return c[1], c[2], c[3]
+end
+
+-- A thin bar under an objective with something to count. Returns where the next row goes.
+local function addBar(row, obj, indent, y)
+    if not ns.db.progressBars or obj.state ~= "open" or (obj.need or 0) <= 1 then return y end
+    local width, c = math.max(20, Dock.width - indent - PAD), skin("Accent")
+    row.track:ClearAllPoints()
+    row.track:SetPoint("BOTTOMLEFT", indent, 2)
+    row.track:SetWidth(width)
+    row.track:Show()
+    local filled = width * math.max(0, math.min(1, obj.progress or 0))
+    if filled > 0 then
+        row.fill:SetWidth(filled)
+        row.fill:SetVertexColor(c[1], c[2], c[3], 0.9)
+        row.fill:Show()
+    end
+    row.height = row.height + BARLINE + 2
+    row:SetHeight(row.height)
+    return y + BARLINE + 2
+end
+
+local function paintYards(row)
+    local yards = ns.Quests.Yards(row.quest.id)
+    local text = not yards and "" or yards >= 1000 and ("%.1fk yd"):format(yards / 1000) or ("%d yd"):format(yards)
+    if row.yards:GetText() ~= text then row.yards:SetText(text) end
+end
+
+-- Follows the player, for the titles in sight. The order waits, as ever.
+function Dock:PaintYards()
+    if not ns.db.showDistance or self:Folded() then return end
+    for i = 1, self.used do
+        local row = self.rows[i]
+        if row.isTitle and row.y + row.height > self.offset and row.y < self.offset + (self.viewHeight or 0) then paintYards(row) end
+    end
+end
+
+-- ── Finishing things ──────────────────────────────────────────────────────
+
+-- When each quest's glow began: { all = time, [objective] = time }. Kept by
+-- quest, not by row, because finishing something redraws the list.
+local glows, GLOW, RISE = {}, 1.5, 0.15
+
+local function pulse(frame)
+    local now, left = GetTime(), false
+    for questID, glow in pairs(glows) do
+        for part, at in pairs(glow) do
+            if now - at >= GLOW then glow[part] = nil else left = true end
+        end
+        if not next(glow) then glows[questID] = nil end
+    end
+    for i = 1, Dock.used do
+        local row = Dock.rows[i]
+        local age = row.glow and now - row.glow
+        if age and age < GLOW then
+            row.flash:SetAlpha(age < RISE and age / RISE or 1 - (age - RISE) / (GLOW - RISE))
+        elseif age then
+            row.glow = nil
+            row.flash:Hide()
+        end
+    end
+    if not left then frame:SetScript("OnUpdate", nil) end
+end
+
+local function startGlow(row, at)
+    if not at then return end
+    local c = skin("Accent")
+    row.glow = math.max(row.glow or 0, at)
+    row.flash:SetVertexColor(c[1], c[2], c[3], 0.55)
+    row.flash:SetAlpha(0)
+    row.flash:Show()
+end
+
+-- A finished quest lights all its rows, and a finished objective lights its
+-- own, or the title if that row isn't drawn.
+local function glowTitle(row, quest, shut)
+    local glow = glows[quest.id]
+    if not glow then return end
+    startGlow(row, glow.all)
+    for index, at in pairs(glow) do
+        local drawn = index == "all"
+        for _, obj in ipairs(quest.objectives) do drawn = drawn or not shut and obj.index == index end
+        if not drawn then startGlow(row, at) end
+    end
+end
+
+local SOUNDS = { quests = "IG_QUEST_LIST_COMPLETE", all = "UI_QUEST_ROLLING_FORWARD_01" }
+local played = {}
+
+-- kind: "quests" for a whole quest, "all" for an objective. One a second at most.
+function Dock:Sound(kind)
+    local now, sound = GetTime(), SOUNDKIT and SOUNDKIT[SOUNDS[kind]]
+    if not sound or played[kind] and math.abs(now - played[kind]) < 1 then return end
+    played[kind] = now
+    PlaySound(sound)
+end
+
+function Dock:Celebrate(finished)
+    local quest = false
+    for _, item in ipairs(finished) do
+        quest = quest or not item.index
+        if ns.db.completeFlash then
+            glows[item.id] = glows[item.id] or {}
+            glows[item.id][item.index or "all"] = GetTime()
+            self.panel.pulse:SetScript("OnUpdate", pulse)
+        end
+    end
+    if #finished == 0 or ns.db.completeSound == "off" then return end
+    if quest then self:Sound("quests") elseif ns.db.completeSound == "all" then self:Sound("all") end
 end
 
 local function markGuide(row, quest)
@@ -817,8 +970,10 @@ function Dock:Layout(quests)
             if ns.db.showLevel and quest.level > 0 then text = ("[%d] %s"):format(quest.level, text) end
             local shut = folded[quest.id]
             if collapse then shut = not char.opened[quest.id] end
-            y = place(row, text, indent, y, size, false, #quest.objectives > 0, shut, icon)
+            y = place(row, text, indent, y, size, false, #quest.objectives > 0, shut, icon, ns.db.showDistance)
             row.text:SetTextColor(titleColour(quest))
+            if ns.db.showDistance then paintYards(row) end
+            glowTitle(row, quest, shut)
             markGuide(row, quest)
             if icon then
                 paintIcon(row, quest, focus == quest.id, icon)
@@ -832,8 +987,14 @@ function Dock:Layout(quests)
                 if not shut or collapse and obj.timer then
                     row = acquire()
                     row.quest = quest
-                    y = place(row, obj.timer and obj.text or "- " .. obj.text, icon and indent or PAD + 8, y, math.max(7, size - 1), false, false)
+                    local inset, glow = icon and indent or PAD + 8, glows[quest.id]
+                    y = place(row, obj.timer and obj.text or "- " .. obj.text, inset, y, math.max(7, size - 1), false, false)
+                    y = addBar(row, obj, inset, y)
                     row.text:SetTextColor(objectiveColour(obj))
+                    if glow then
+                        startGlow(row, glow.all)
+                        startGlow(row, obj.index and glow[obj.index])
+                    end
                     if obj.timer then self.timers[quest.id] = row end
                     markGuide(row, quest)
                 end
@@ -1185,6 +1346,7 @@ function Dock:Render()
     if not self.active or not (frame or ns.Alone()) then return end
     local quests = ns.Quests:Build()
     local panel = self.panel
+    self:Celebrate(ns.Quests.finished or {})
     local total = ns.Quests.total
     -- A filter that hides everything keeps the header, so it can be undone.
     local empty = total == 0 and ns.db.hideEmpty
@@ -1270,6 +1432,8 @@ function Dock:Check(force)
     if active ~= self.active then
         self.active = active
         force = true
+        -- What's finished while the list is away is old news.
+        ns.Quests:StartAfresh()
         if not active and self.panel then self.panel:Hide(); self:Clear() end
     end
     self:CheckLog()
@@ -1302,7 +1466,12 @@ function Dock:Check(force)
     elseif ns.Items.pending and not InCombatLockdown() then self:PlaceItems()
     else self:Popups() end
     self:PaintTimers(needs)
+    self:PaintYards()
     if not self.hovered then return end
+    if self.awaiting == self.hovered and HaveQuestRewardData(self.awaiting) then
+        local quest = hoveredQuest()
+        if quest then tooltip(quest) end
+    end
     -- Something else came between the pointer and the layer.
     if ns.Clicks:Shown() and not ns.Clicks.button:IsMouseOver() then self:Unhover(true) else self:Cover() end
 end
@@ -1364,8 +1533,12 @@ end
 function Dock:QuestMenu(quest)
     local Quests, id = ns.Quests, quest.id
     local hide = quest.attention and { text = "Hide", func = function() Quests:Hide(id, quest.title) end } or nil
+    local link = ns.db.wowhead and { text = "Wowhead link", func = function() Quests:Wowhead(id) end } or nil
     if not (quest.inLog or quest.task) then
-        return HC.Menu:Open({ { text = quest.title, title = true }, hide })
+        local items = { { text = quest.title, title = true } }
+        items[#items + 1] = link
+        items[#items + 1] = hide
+        return HC.Menu:Open(items)
     end
     if quest.task then
         local items = {
@@ -1376,6 +1549,7 @@ function Dock:QuestMenu(quest)
             items[3] = { text = quest.watched and "Stop tracking" or "Track",
                 func = function() Quests:SetWatched(id, not quest.watched) end }
         end
+        items[#items + 1] = link
         items[#items + 1] = hide
         return HC.Menu:Open(items)
     end
@@ -1385,10 +1559,11 @@ function Dock:QuestMenu(quest)
         { text = quest.pinned and "Unpin" or "Pin", func = function() Quests:SetPinned(id, not quest.pinned) end },
         { text = quest.watched and "Stop tracking" or "Track", func = function() Quests:SetWatched(id, not quest.watched) end },
         { text = "Share", disabled = not Quests:CanShare(id), func = function() Quests:Share(id) end },
-        { separator = true },
-        { text = "Abandon", func = function() Quests:Abandon(id) end },
     }
-    if hide then table.insert(items, 6, hide) end
+    items[#items + 1] = link
+    items[#items + 1] = hide
+    items[#items + 1] = { separator = true }
+    items[#items + 1] = { text = "Abandon", func = function() Quests:Abandon(id) end }
     HC.Menu:Open(items)
 end
 
@@ -1415,6 +1590,7 @@ function Dock:Start()
         if event == "QUEST_WATCH_LIST_CHANGED" then ns.Quests:WorldWatchChanged(questID, added) end
         if event == "BAG_UPDATE_COOLDOWN" then return ns.Items:Cooldowns() end
         if BAGS[event] then ns.Quests:ScanBags() end
+        if event == "PLAYER_ENTERING_WORLD" then ns.Quests:StartAfresh(true) end
         -- The next check notices if that changed anything.
         if event == "BAG_UPDATE_DELAYED" then return end
         if event == "PLAYER_REGEN_ENABLED" then self.fighting = false; return self:Check() end
@@ -1435,6 +1611,7 @@ function Dock:Start()
     end)
     self.fighting = InCombatLockdown() and true or false
     ns.Quests:ScanBags()
+    ns.Quests:StartAfresh(true)
     self.ticker = C_Timer.NewTicker(0.2, function() self:Check() end)
     self:Check(true)
 end

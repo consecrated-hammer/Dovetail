@@ -7,6 +7,15 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Seven boars down, one to go. Now there's a bar for that.
+
+- Objectives with something to count have a thin progress bar, in Zygor's own colour.
+- Objectives and quests glow for a moment when you finish them. Add a sound if you like yours with applause.
+- Tooltips show what a quest pays: gold, XP, items and the ones you get to choose from.
+- In a party, tooltips also show how everyone else is getting on.
+- Right-click menus have a Wowhead link, ready to copy.
+- Titles can show how far away a quest is, and count down as you get closer. It's off until you want it, under Quests, Display in settings.
+
 ## [1.2.0] - 2026-12-27
 
 Free-standing furniture. No wall required.

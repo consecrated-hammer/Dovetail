@@ -30,6 +30,7 @@ STANDARD_TEXT_FONT = "font"
 UIParent:SetSize(1920, 1080)
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
     NewTicker = function(_, fn) tick = fn end }
+GetTime = function() return 10 end
 local function flush() local run = timers; timers = {}; for _, fn in ipairs(run) do fn() end end
 hooksecurefunc = function(object, name, fn)
     local original = object[name]
@@ -965,6 +966,109 @@ ns.db.leftClick = "focus"; ns.Quests:Unhide()
 -- The short command is listed with the core ones
 equal(ns.HammerCore.Commands:Sections()[1].entries[2].usage, "/dt", "/dt is listed under the full command")
  equal(_G.SLASH_DOVETAIL2, "/dt", "and it works")
+-- Bars, glows, sounds, distance, rewards, party and links
+do
+    local clock, played, realTime = 1000, {}, GetTime
+    GetTime = function() return clock end
+    SOUNDKIT = { IG_QUEST_LIST_COMPLETE = 878, UI_QUEST_ROLLING_FORWARD_01 = 43936 }
+    PlaySound = function(id) played[#played + 1] = id end
+    local function heard() local out = table.concat(played, ","); played = {}; return out end
+    ns.db.show, ns.db.zoneOnly, ns.db.sort, ns.db.maxQuests = "all", false, "level", 0
+    Settings:Hide()
+    local wolves, report, spare = log[2].objectives[1], log[2].objectives[2], log[5].objectives[1]
+    local function pulse() S.panel.pulse.scripts.OnUpdate(S.panel.pulse) end
+    event("PLAYER_ENTERING_WORLD"); ns.Refresh()
+
+    -- Bars
+    local slain, filled = row("- Wolves slain: 3/8"), nil
+    equal(slain.track.shown, true, "a count has a bar"); equal(slain.fill.width, slain.track.width * 3 / 8, "filled as far as it's got")
+    equal(row("- Report").track.shown, false, "a finished one has none"); equal(row("- Oats: 0/1").track.shown, false, "nor one of one")
+    filled = slain.height; ns.db.progressBars = false; ns.Refresh()
+    slain = row("- Wolves slain: 3/8")
+    equal(slain.track.shown, false, "or none at all"); equal(slain.height, filled - 5, "without a gap"); ns.db.progressBars = true
+    wolves.numFulfilled = 0; ns.Refresh(); equal(row("- Wolves slain: 3/8").fill.shown, false, "nothing done, nothing filled")
+    wolves.type, GetQuestProgressBarPercent = "progressbar", function() return 50 end
+    wolves.text = "Fires out (50%)"; ns.Refresh(); slain = row("- Fires out (50%)")
+    equal(slain.fill.width, slain.track.width / 2, "a percentage works too, already in the text or not")
+    wolves.type, wolves.text, wolves.numFulfilled = nil, "Wolves slain: 3/8", 3
+
+    -- Finishing things
+    report.finished = false; ns.Refresh(); report.finished = true; ns.db.completeSound = "all"; ns.Refresh()
+    equal(row("- Report").flash.shown, false, "nothing's news just after a loading screen"); equal(heard(), "", "or heard")
+    clock = 1010; report.finished = false; ns.Refresh(); report.finished = true; ns.Refresh()
+    equal(row("- Report").flash.shown, true, "a finished objective glows"); equal(heard(), "43936", "with a sound")
+    equal(row("[5] Wolves").flash.shown, false, "not its title"); equal(row("- Wolves slain: 3/8").flash.shown, false, "nor the others")
+    clock = 1010.15; pulse(); assert(row("- Report").flash.alpha > 0.99, "it brightens")
+    ns.Refresh(); equal(row("- Report").flash.shown, true, "a redraw keeps it"); equal(heard(), "", "without a repeat")
+    clock = 1012; pulse(); equal(row("- Report").flash.shown, false, "and fades"); equal(S.panel.pulse.scripts.OnUpdate, nil, "then rests")
+    ns.db.hideFinished = true; report.finished = false; ns.Refresh(); report.finished = true; ns.Refresh()
+    equal(row("[5] Wolves").flash.shown, true, "the title glows for one that's hidden"); ns.db.hideFinished = false; played = {}
+    clock = 1020; ns.Refresh(); pulse()
+    log[5].complete = true; ns.Refresh()
+    equal(row("[11] Spare").flash.shown, true, "a finished quest glows"); equal(row("- Ready for turn-in").flash.shown, true, "all of it")
+    equal(heard(), "878", "with a sound of its own")
+    clock = 1030; pulse(); log[5].complete = nil; ns.Refresh(); equal(row("- Oats: 0/1").flash.shown, false, "going back isn't finishing")
+    equal(row("[11] Spare").flash.shown, false, "for either")
+    ns.db.completeSound, ns.db.completeFlash = "quests", false
+    report.finished = false; ns.Refresh(); report.finished = true; ns.Refresh(); equal(heard(), "", "sounds can be for quests only")
+    equal(row("- Report").flash.shown, false, "and the glow is optional")
+    log[5].complete = true; ns.Refresh(); equal(heard(), "878", "each on its own"); log[5].complete = nil
+    ns.db.completeSound, ns.db.completeFlash = "off", true; clock = 1040
+    ns.db.enabled = false; ns.Refresh(); report.finished = false; ns.db.enabled = true; ns.Refresh()
+    ns.db.enabled = false; ns.Refresh(); report.finished = true; ns.db.enabled = true; ns.Refresh()
+    equal(row("- Report").flash.shown, false, "what's finished while the list is off is old news"); equal(heard(), "", "and silent")
+    S:Sound("quests"); S:Sound("quests"); equal(heard(), "878", "a burst is one sound")
+
+    -- Distance
+    local away = 95 * 95
+    C_QuestLog.GetDistanceSqToQuest = function(id) if id == 1 then return away, true end end
+    ns.Refresh(); equal(row("[5] Wolves").yards.shown, false, "distance is off by default")
+    ns.db.showDistance = true; ns.Refresh(); local spot = row("[5] Wolves")
+    equal(spot.yards:GetText(), "95 yd", "yards beside the title"); equal(row("[11] Spare").yards:GetText(), "", "blank if there's no telling")
+    equal(row("- Report").yards.shown, false, "titles only")
+    local wide = spot.text.width; away = 1240 * 1240; tick()
+    equal(row("[5] Wolves").yards:GetText(), "1.2k yd", "it follows the player"); equal(spot.text.width, wide, "with the title left alone")
+    ns.db.showDistance = false; ns.Refresh(); assert(row("[5] Wolves").text.width > wide, "and gives the space back")
+    C_QuestLog.GetDistanceSqToQuest = nil
+
+    -- Tooltips
+    local loaded, asked, add, said = false, 0, GameTooltip.AddLine, {}
+    GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
+    local function shown() local out = table.concat(said, "|"); said = {}; return out end
+    HaveQuestRewardData = function() return loaded end
+    C_QuestLog.RequestLoadQuestByID = function() asked = asked + 1 end
+    GetNumQuestLogRewards = function() return 1 end
+    GetQuestLogRewardInfo = function() return "Bread", nil, 5, 1 end
+    GetNumQuestLogChoices = function() return 2 end
+    GetQuestLogChoiceInfo = function(i) return i == 1 and "Axe" or "Bow", nil, 1, 2 end
+    GetQuestLogRewardMoney = function() return 100 end; GetMoneyString = function() return "1s" end
+    GetQuestLogRewardXP = function() return 250 end
+    hover("[5] Wolves"); assert(not shown():find("Bread", 1, true), "rewards wait for the game"); equal(asked, 1, "which is asked")
+    ns.Clicks.button.IsMouseOver = function() return true end
+    tick(); equal(shown(), "", "once"); loaded = true; tick()
+    assert(shown():find("Rewards|Bread x5|1s|250 XP|Choose one|Axe|Bow", 1, true), "then they fill in"); tick(); equal(shown(), "", "once")
+    ns.db.tooltipRewards = false; hover("[5] Wolves"); assert(not shown():find("Bread", 1, true), "or not at all")
+    ns.db.tooltipRewards = true
+    C_TooltipInfo = { GetQuestPartyProgress = function() return { lines = { { leftText = " " }, { leftText = "Friend" }, { leftText = "- Wolves slain: 1/8" } } } end }
+    hover("[5] Wolves"); assert(not shown():find("Friend", 1, true), "no party, no progress")
+    inGroup = true; hover("[5] Wolves"); assert(shown():find("Party progress|Friend|- Wolves slain: 1/8|Rewards", 1, true), "the party's progress")
+    issecretvalue = function(text) return text == "Friend" end
+    hover("[5] Wolves"); assert(not shown():find("Friend", 1, true), "never a secret one"); issecretvalue = nil
+    C_TooltipInfo.GetQuestPartyProgress = function() end; hover("[5] Wolves"); assert(not shown():find("Party", 1, true), "nothing to say, nothing said")
+    ns.Clicks.button.IsMouseOver = nil; S:Unhover(true); inGroup, GameTooltip.AddLine, C_TooltipInfo = false, add, nil
+
+    -- Wowhead
+    local Menu, old, opened = ns.HammerCore.Menu, ns.HammerCore.Menu.Open, nil
+    Menu.Open = function(_, items) opened = items end
+    local function entry(quest) S:QuestMenu(quest); for i, item in ipairs(opened) do if item.text == "Wowhead link" then return item, i end end end
+    local quest = row("[5] Wolves").quest
+    entry(quest).func()
+    equal(Dialog.current.url, "https://www.wowhead.com/" .. (RETAIL and "" or "forever/") .. "quest=1", "a link for this game")
+    Dialog:Dismiss(); Dialog.current = nil
+    assert(entry({ id = 9, title = "Offered", attention = true }) and entry({ id = 9, title = "World", task = "world" }), "on every kind of quest")
+    ns.db.wowhead = false; equal(entry(quest), nil, "optional"); equal(opened[#opened].text, "Abandon", "with the rest in place"); ns.db.wowhead = true
+    Menu.Open, GetTime = old, realTime
+end
 -- Every default is still on a page
 local source = assert(io.open("Options.lua")):read("*a")
 for key in pairs(ns.DEFAULTS) do assert(source:find('"' .. key .. '"', 1, true), key .. " has no setting") end

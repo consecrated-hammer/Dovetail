@@ -24,30 +24,32 @@ local function tag(questID)
     return overrides and overrides.GetQuestTagText and overrides.GetQuestTagText(questID) or nil
 end
 
+-- The rows to show, then which objectives are finished, shown or not.
 local function objectives(questID)
-    local rows = {}
+    local rows, finished = {}, {}
     if C_QuestLog.IsFailed and C_QuestLog.IsFailed(questID) then
-        return { { text = _G.FAILED or "Failed", state = "failed" } }
+        return { { text = _G.FAILED or "Failed", state = "failed" } }, finished
     end
     if C_QuestLog.IsComplete(questID) then
         local index = C_QuestLog.GetLogIndexForQuestID(questID)
         local text = index and GetQuestLogCompletionText and GetQuestLogCompletionText(index)
         if not text or text == "" then text = _G.QUEST_WATCH_QUEST_READY or "Ready for turn-in" end
-        return { { text = text, state = "ready" } }
+        return { { text = text, state = "ready" } }, finished
     end
-    for _, obj in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+    for index, obj in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+        finished[index] = obj.finished and true or false
         if obj.text and obj.text ~= "" and not (obj.finished and ns.db.hideFinished) then
             local need, have = tonumber(obj.numRequired) or 0, tonumber(obj.numFulfilled) or 0
             local text = obj.text
-            if obj.type == "progressbar" and GetQuestProgressBarPercent and not text:find("%", 1, true) then
+            if obj.type == "progressbar" and GetQuestProgressBarPercent then
                 have, need = GetQuestProgressBarPercent(questID) or 0, 100
-                text = ("%s (%d%%)"):format(text, have)
+                if not text:find("%", 1, true) then text = ("%s (%d%%)"):format(text, have) end
             end
-            rows[#rows + 1] = { text = text, state = obj.finished and "done" or "open",
+            rows[#rows + 1] = { text = text, state = obj.finished and "done" or "open", index = index, need = need,
                 progress = obj.finished and 1 or need > 0 and math.min(have / need, 1) or 0 }
         end
     end
-    return rows
+    return rows, finished
 end
 
 -- ── World quests and bonus objectives ─────────────────────────────────────
@@ -106,23 +108,24 @@ end
 
 local function taskObjectives(task, threat)
     if threat and C_QuestLog.IsComplete(task.id) then return objectives(task.id) end
-    local rows = {}
+    local rows, done = {}, {}
     for index = 1, task.count do
         local text, kind, finished, have, need = GetQuestObjectiveInfo(task.id, index, false)
         have, need = tonumber(have) or 0, tonumber(need) or 0
+        done[index] = finished and true or false
         local bar = kind == "progressbar" and not finished
         if bar then have, need = GetQuestProgressBarPercent and GetQuestProgressBarPercent(task.id) or 0, 100 end
         text = text ~= "" and text or bar and "Progress" or nil
         if text and not (finished and ns.db.hideFinished) then
             if bar and not text:find("%", 1, true) then text = ("%s (%d%%)"):format(text, have) end
-            rows[#rows + 1] = { text = text, state = finished and "done" or "open",
+            rows[#rows + 1] = { text = text, state = finished and "done" or "open", index = index, need = need,
                 progress = finished and 1 or need > 0 and math.min(have / need, 1) or 0 }
         end
     end
-    return rows
+    return rows, done
 end
 
--- opens: Blizzard's button for it opens the map.
+-- opens: Blizzard's button for it opens the map. Returns which objectives are finished.
 local function addTask(quest, task)
     local threat = task.kind == "bonus" and C_QuestLog.IsThreatQuest and C_QuestLog.IsThreatQuest(task.id) or false
     quest.task, quest.watched, quest.pinned = task.kind, task.watched, false
@@ -130,11 +133,13 @@ local function addTask(quest, task)
     quest.complete = threat and quest.complete
     if task.name and task.name ~= "" then quest.title = task.name end
     quest.tag, quest.level = nil, 0
-    quest.objectives = taskObjectives(task, threat)
+    local finished
+    quest.objectives, finished = taskObjectives(task, threat)
     local left = task.kind == "world" and Quests.TaskSeconds(task.id)
     if left then
         table.insert(quest.objectives, 1, { text = Quests.TimeLeft(left), state = left < CRITICAL and "alert" or "open", timer = true })
     end
+    return finished
 end
 
 -- Changes when the player enters or leaves a quest's area, a clock should
@@ -230,6 +235,46 @@ local function distance(questID)
         distances[questID] = here and tonumber(squared) or math.huge
     end
     return distances[questID]
+end
+
+-- How far it is right now, for showing beside the title. Nil if there's no telling.
+function Quests.Yards(questID)
+    if not C_QuestLog.GetDistanceSqToQuest then return nil end
+    local squared, here = C_QuestLog.GetDistanceSqToQuest(questID)
+    squared = here and tonumber(squared)
+    return squared and math.sqrt(squared) or nil
+end
+
+-- ── Finishing things ──────────────────────────────────────────────────────
+
+-- What was finished at the last look, by quest: { complete, finished = { [index] = bool } }.
+-- Only something seen unfinished and then finished counts, so a quest that
+-- joins the list, or data that loads late, never does.
+local before, quietUntil = {}, 0
+
+-- After a loading screen the log fills in over a few seconds.
+function Quests:StartAfresh(quiet)
+    before = {}
+    if quiet then quietUntil = GetTime() + 3 end
+end
+
+-- { { id = questID, index = objective, or nil for the whole quest } } for the listed quests.
+local function justFinished(list, now)
+    local out = {}
+    if GetTime() >= quietUntil then
+        for _, quest in ipairs(list) do
+            local was, is = before[quest.id], now[quest.id]
+            if was and is.complete and not was.complete then
+                out[#out + 1] = { id = quest.id }
+            elseif was and not is.complete then
+                for index, done in ipairs(is.finished) do
+                    if done and was.finished[index] == false then out[#out + 1] = { id = quest.id, index = index } end
+                end
+            end
+        end
+    end
+    before = now
+    return out
 end
 
 -- ── Needs attention ───────────────────────────────────────────────────────
@@ -364,6 +409,7 @@ end
 -- Each quest: { id, title, tag, level, zone, pinned, watched, complete, inLog,
 -- opens, objectives }, for urgent ones attention with ready, offer or starter,
 -- and for world quests and bonus objectives task = "world" | "bonus".
+-- self.finished is what's been finished since the last build.
 function Quests:Build()
     local db, pinned, hidden = ns.db, ns.Char().pinned, ns.Char().hidden
     local byID, order, watched = {}, {}, {}
@@ -406,21 +452,23 @@ function Quests:Build()
 
     local here = GetRealZoneText and GetRealZoneText() or nil
     local guide = self:Guide()
-    local list, zones, nextRank = {}, {}, 3
+    local list, zones, nextRank, state = {}, {}, 3, {}
     for position, questID in ipairs(wanted) do
         local known = byID[questID] or {}
+        local rows, finished = objectives(questID)
         local quest = {
             id = questID, order = position, title = title(questID), tag = tag(questID),
             level = level(questID, known.info), zone = known.zone or _G.OTHER or "Other",
             pinned = pinned[questID] and true or false, watched = watched[questID] or false,
             complete = C_QuestLog.IsComplete(questID) and true or false,
-            objectives = objectives(questID), guide = guide[questID] or false,
+            objectives = rows, guide = guide[questID] or false,
             distance = db.sort == "distance" and distance(questID) or 0, inLog = known.info and true or false,
         }
         quest.opens = quest.inLog
         local frequency = known.info and known.info.frequency
         quest.daily, quest.weekly = frequency == DAILY, frequency == WEEKLY
-        if taskByID[questID] then addTask(quest, taskByID[questID]) end
+        if taskByID[questID] then finished = addTask(quest, taskByID[questID]) end
+        state[questID] = { complete = quest.complete, finished = finished }
         if db.attention then flagAttention(quest, needs[questID], known.info) end
         list[#list + 1] = quest
         if quest.attention then
@@ -471,7 +519,7 @@ function Quests:Build()
     for _, quest in ipairs(list) do
         if quest.complete then self.done = self.done + 1 end
     end
-    self.list, self.count = list, #list
+    self.list, self.count, self.finished = list, #list, justFinished(list, state)
     return list
 end
 
@@ -539,20 +587,34 @@ function Quests:Link(questID)
     return link and ChatEdit_InsertLink and ChatEdit_InsertLink(link)
 end
 
--- What a world quest or bonus objective pays, as lines of text.
+-- What a quest pays, as lines of text, then the items to choose one of. Nil
+-- if the game hasn't loaded that yet, which asks it to.
 function Quests:Rewards(questID)
-    local out = {}
-    if not HaveQuestRewardData or not HaveQuestRewardData(questID) then
-        if C_TaskQuest and C_TaskQuest.RequestPreloadRewardData then C_TaskQuest.RequestPreloadRewardData(questID) end
-        return out
+    local out, picks = {}, {}
+    if not HaveQuestRewardData then return out, picks end
+    if not HaveQuestRewardData(questID) then
+        if C_QuestLog.IsQuestTask and C_QuestLog.IsQuestTask(questID) then
+            if C_TaskQuest and C_TaskQuest.RequestPreloadRewardData then C_TaskQuest.RequestPreloadRewardData(questID) end
+        elseif C_QuestLog.RequestLoadQuestByID then
+            C_QuestLog.RequestLoadQuestByID(questID)
+        end
+        return nil
     end
-    local function add(name, texture, count)
+    local function add(name, texture, count, quality, to)
         if not name or name == "" then return end
-        out[#out + 1] = (texture and ("|T%s:0|t "):format(texture) or "")
+        local colour = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+        if colour and colour.hex then name = colour.hex .. name .. "|r" end
+        to = to or out
+        to[#to + 1] = (texture and ("|T%s:0|t "):format(texture) or "")
             .. name .. ((tonumber(count) or 0) > 1 and (" x%d"):format(count) or "")
     end
     for index = 1, GetNumQuestLogRewards and GetNumQuestLogRewards(questID) or 0 do
-        add(GetQuestLogRewardInfo(index, questID))
+        local name, texture, count, quality = GetQuestLogRewardInfo(index, questID)
+        add(name, texture, count, quality)
+    end
+    for index = 1, GetNumQuestLogChoices and GetQuestLogChoiceInfo and GetNumQuestLogChoices(questID, true) or 0 do
+        local name, texture, count, quality = GetQuestLogChoiceInfo(index, questID)
+        add(name, texture, count, quality, picks)
     end
     for _, currency in ipairs(C_QuestLog.GetQuestRewardCurrencies and C_QuestLog.GetQuestRewardCurrencies(questID) or {}) do
         add(currency.name, currency.texture, currency.totalRewardAmount)
@@ -561,7 +623,30 @@ function Quests:Rewards(questID)
     if money > 0 and GetMoneyString then add(GetMoneyString(money)) end
     local xp = GetQuestLogRewardXP and GetQuestLogRewardXP(questID) or 0
     if xp > 0 and not (GameRulesUtil and GameRulesUtil.IsPlayerAtEffectiveMaxLevel and GameRulesUtil.IsPlayerAtEffectiveMaxLevel()) then add(("%d XP"):format(xp)) end
+    if #picks == 1 then out[#out + 1] = table.remove(picks) end -- no choice at all
+    return out, picks
+end
+
+-- How the rest of the group is doing on it, as the game's own tooltip lines.
+function Quests:Party(questID)
+    local out = {}
+    local read = C_TooltipInfo and C_TooltipInfo.GetQuestPartyProgress
+    if not read or not IsInGroup() then return out end
+    if QuestUtils_GetNumPartyMembersOnQuest and QuestUtils_GetNumPartyMembersOnQuest(questID) == 0 then return out end
+    local data = read(questID, true, true) -- without the title or the player
+    for _, line in ipairs(data and data.lines or {}) do
+        local text = line.leftText
+        if not (issecretvalue and issecretvalue(text)) and type(text) == "string" and text:find("%S") then
+            local c = line.leftColor
+            out[#out + 1] = { text = text, r = c and c.r or 1, g = c and c.g or 1, b = c and c.b or 1 }
+        end
+    end
     return out
+end
+
+function Quests:Wowhead(questID)
+    ns.HammerCore.Dialog:Link({ title = "Wowhead",
+        url = ("https://www.wowhead.com/%squest=%d"):format(ns.TASKS and "" or "forever/", questID) })
 end
 
 -- Hides a quest from the list until it's unhidden, taken or handed in.

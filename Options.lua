@@ -148,11 +148,19 @@ local function displayTab(panel, y)
         { "Auto", "8", "9", "10", "11", "12", "13", "14", "15", "16" })
     y = check(panel, y, "Quest level", "Level before the title.", "showLevel")
     y = check(panel, y, "Difficulty colours", "Colour titles by difficulty.", "difficultyColour")
+    y = check(panel, y, "Distance", "Yards to the quest, beside its title.", "showDistance")
     y = check(panel, y, "Highlight guide quests", "Tint quests in Zygor's current step.", "guideMark")
     _, y = UI.Header(panel, "Objectives", y)
     y = check(panel, y, "Collapse objectives", "Titles only. The arrow opens one quest.", "collapseObjectives")
     y = check(panel, y, "Hide finished objectives", "Within unfinished quests.", "hideFinished")
     y = check(panel, y, "Progress colours", "Colour objectives by progress.", "progressColour")
+    y = check(panel, y, "Progress bars", "Under objectives with something to count.", "progressBars")
+    y = check(panel, y, "Completion flash", "A glow when an objective or quest is finished.", "completeFlash")
+    _, y = UI.Dropdown(panel, "Completion sound", "Plays a sample when you choose one.", y,
+        { "off", "quests", "all" }, { "Off", "Quests", "Quests and objectives" }, get("completeSound"), function(value)
+            set("completeSound")(value)
+            if value ~= "off" then ns.Dock:Sound(value) end
+        end)
     if ns.TASKS then
         y, row, button = choice(panel, y, "World quest timer", "Time left. Needs World quests.", "worldTime",
             { "soon", "always", "never" }, { "Last 15 minutes", "Always", "Never" })
@@ -162,8 +170,8 @@ local function displayTab(panel, y)
     y = check(panel, y, "Quest icons", "Click one to focus its quest.", "icons")
     y, row = slider(panel, y, "Icon size", "20 matches Blizzard's list. Needs Quest icons.", "iconSize", 12, 32, 1)
     needs(panel, "icons", row)
-    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "guideMark", "collapseObjectives", "hideFinished",
-        "progressColour", "worldTime", "icons", "iconSize" })
+    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "showDistance", "guideMark", "collapseObjectives", "hideFinished",
+        "progressColour", "progressBars", "completeFlash", "completeSound", "worldTime", "icons", "iconSize" })
 end
 
 local function controlsTab(panel, y)
@@ -173,7 +181,12 @@ local function controlsTab(panel, y)
         { "focus", "log", "fold" }, { "Focus", "Open quest log", "Collapse" })
     y = choice(panel, y, "Right-click", "Shift-right-click does the other.", "rightClick",
         { "log", "menu" }, { "Open quest log", "Quest menu" })
+    y = check(panel, y, "Wowhead link", "In the quest menu, ready to copy.", "wowhead")
     y = check(panel, y, "Tooltips", "Details on hover.", "tooltips")
+    y, row = check(panel, y, "Rewards in tooltips", "Gold, XP and items. Needs Tooltips.", "tooltipRewards")
+    needs(panel, "tooltips", row)
+    y, row = check(panel, y, "Party in tooltips", "Your party's progress. Needs Tooltips.", "tooltipParty")
+    needs(panel, "tooltips", row)
     _, y = UI.Header(panel, "Quest items", y)
     y = check(panel, y, "Item buttons", "Usable quest items beside the list.", "items")
     y, row, button = choice(panel, y, "Item side", "Which side of the list they sit on. Needs Item buttons.", "itemSide",
@@ -181,7 +194,7 @@ local function controlsTab(panel, y)
     needs(panel, "items", row, button)
     y, row = slider(panel, y, "Item size", "Needs Item buttons.", "itemSize", 16, 48, 1)
     needs(panel, "items", row)
-    return reset(panel, y, "controls", { "leftClick", "rightClick", "tooltips", "items", "itemSide", "itemSize", "hideClick" })
+    return reset(panel, y, "controls", { "leftClick", "rightClick", "wowhead", "tooltips", "tooltipRewards", "tooltipParty", "items", "itemSide", "itemSize", "hideClick" })
 end
 
 -- Hidden quests, each with a button to bring it back.
