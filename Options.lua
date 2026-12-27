@@ -54,11 +54,9 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits,
     local row, button
     local function docks() return ns.WindowMode() ~= "own" end
     _, y = UI.Header(panel, "Placement", y)
-    y = UI.Columns(panel, 1, y)
     -- One choice kept in three settings: standalone, dockOpen and zygorHidden.
-    _, y = UI.Dropdown(panel, "Quest window", "On Zygor's window, or in one of its own.", y,
-        ns.WINDOW_MODES, ns.WINDOW_LABELS, ns.WindowMode, ns.SetWindowMode, nil, nil, 250)
-    y = UI.Columns(panel, 2, y)
+    _, y = UI.Dropdown(panel, "Quest window", "Stays open keeps it up when Zygor closes. Can dock joins Zygor while that's open.", y,
+        ns.WINDOW_MODES, ns.WINDOW_LABELS, ns.WindowMode, ns.SetWindowMode)
     y, row, button = choice(panel, y, "Dock position", "Auto swaps sides when there's no room.", "side",
         { "auto", "below", "above" }, { "Auto", "Below", "Above" })
     needs(panel, docks, row, button)

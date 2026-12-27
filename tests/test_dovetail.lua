@@ -789,7 +789,7 @@ do
     pick("Sort by..."); pick("Name"); equal(ns.db.sort, "name", "it sorts")
     chips[5].scripts.OnClick(chips[5]); equal(ns.db.sort, "distance", "nearest takes over")
     chips[5].scripts.OnClick(chips[5]); equal(ns.db.sort, "name", "and hands back")
-    S:HeaderMenu(); pick("Quest window..."); pick("Always its own window"); equal(ns.WindowMode(), "own", "it picks the window")
+    S:HeaderMenu(); pick("Quest window..."); pick("Own window only"); equal(ns.WindowMode(), "own", "it picks the window")
     S:HeaderMenu(); pick("Lock position"); equal(ns.db.locked, true, "which can be locked"); ns.db.locked = false
     ns.db.filterBar = false; S:HeaderMenu(); pick("More filters...")
     assert(item("Only guide quests") and item("Hide low-level quests"), "every filter is there without the bar")

@@ -180,7 +180,7 @@ end
 -- Three settings shown as the one choice they add up to. Only the ones a
 -- choice is about change, so the others are as they were on switching back.
 ns.WINDOW_MODES = { "zygor", "stay", "closed", "own" }
-ns.WINDOW_LABELS = { "Docked to Zygor", "Docked, stays when Zygor closes", "Own window when Zygor closes", "Always its own window" }
+ns.WINDOW_LABELS = { "Docked to Zygor", "Docked, stays open", "Own window, can dock", "Own window only" }
 
 function ns.WindowMode()
     if ns.db.standalone then return ns.db.dockOpen and "closed" or "own" end
