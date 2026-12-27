@@ -402,6 +402,7 @@ do -- Search
 
     -- Quests that aren't in the log
     local done = { [102] = true }
+    equal(db.findDone, true, "completed quests are found to begin with"); db.findDone = false
     C_QuestLog.IsQuestFlaggedCompleted = function(id) return done[id] or false end
     wow.Click(glass); type_("listed")
     equal(texts(), RETAIL and "" or "Not started|Listed Boars|- Durotar 10.5, 20.5|Listed Crabs|- After Listed Boars|"
@@ -459,6 +460,22 @@ do -- Search
             db.findWhich = "new"; ns.Refresh(); equal(ns.Quests.count, 1, "and does nothing"); db.searchAll, db.findWhich = true, "all"
             type_("")
         else press("Dungeon") end
+        -- Completed quests
+        if not RETAIL then
+            done[901], done[911] = true, true
+            type_("listed boars"); equal(texts(), "", "left out with Done off")
+            press("Done"); equal(db.findDone, true, "one click"); equal(texts(), "Completed|Listed Boars|- Durotar 10.5, 20.5", "brings them back")
+            equal(S.rows[2].icon.mark.texture, "Interface\\RaidFrame\\ReadyCheck-Ready", "with a tick")
+            local icons = db.icons; db.icons = false; ns.Refresh()
+            assert(S.rows[2].text.text:find("ReadyCheck-Ready", 1, true), "even without icons"); db.icons = icons
+            type_("delving"); equal(texts(), "Not started|Delving Two|- Raid|Completed|Delving One|- Durotar 3.0, 4.0|- Deadmines", "after the rest, without what they needed")
+            press("New"); assert(not texts():find("Completed", 1, true), "New leaves them out"); press("New")
+            press("Can start"); assert(not texts():find("Completed", 1, true), "so does Can start"); press("Can start")
+            press("In log"); equal(texts(), "", "and In log"); press("In log")
+            type_(""); equal(texts(), before, "Done alone doesn't start a search")
+            db.searchFilters = false; type_("delving"); assert(texts():find("Completed", 1, true), "it works with the row hidden"); db.searchFilters = true
+            done[901], done[911] = nil, nil; db.findDone = false; type_("")
+        end
         -- Remembered, and closing by itself
         local now, realTime = 10, GetTime
         GetTime = function() return now end
@@ -473,7 +490,7 @@ do -- Search
         S.width = 60; S:PaintBar(find); equal(find.more.shown, true, "or one when they don't"); equal(chip["Dungeon"].shown, false, "with the last ones in it")
         local open, list = ns.HammerCore.Menu.Open, nil
         ns.HammerCore.Menu.Open = function(_, items) list = items end; wow.Click(find.more); ns.HammerCore.Menu.Open = open
-        equal(list[#list].text, "Dungeon", "by name"); list[#list].func(); equal(db.findDungeon, true, "and they work from there"); db.findDungeon = false
+        equal(list[#list].text, "Completed", "by name"); equal(list[#list - 1].text, "Dungeon", "in order"); list[#list - 1].func(); equal(db.findDungeon, true, "and they work from there"); db.findDungeon = false
         S.width = wide
         -- The setting
         db.findZone, db.searchFilters = true, false; ns.Refresh(); equal(find.shown, false, "the row can go"); equal(texts(), before, "and its filters with it")

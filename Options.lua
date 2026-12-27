@@ -96,9 +96,11 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits,
     y, row = check(panel, y, "Search dungeon quests", ns.Catalogue.own and "Raids too. Works with nothing typed."
         or "Raids too. Only ones in your log.", "findDungeon")
     needs(panel, "searchFilters", row)
+    y, row = check(panel, y, "Search completed quests", "Listed last, with a tick.", "findDone")
+    needs(panel, function() return ns.Catalogue:Any() end, row)
     return reset(panel, y, "window", { "standalone", "dockOpen", "zygorHidden", "side", "gap", "width", "locked", "maxHeight", "fitHeight",
         "dragHeight", "filterBar", "readyCount", "logButton", "searchButton", "searchAll", "searchIdle",
-        "searchFilters", "findWhich", "findZone", "findReady", "findDungeon" })
+        "searchFilters", "findWhich", "findZone", "findReady", "findDungeon", "findDone" })
 end)
 
 -- When things show, on HammerCore's own Visibility page.

@@ -254,31 +254,47 @@ function Catalogue:Enough(words, filters)
     return filters.zone or filters.dungeon or #table.concat(words) >= LEAST
 end
 
--- The quests to list, leaving out finished ones and those in skip.
--- filters is { which, zone, dungeon, ready }, from Quests.
+-- The quests to list, leaving out those in skip. Completed ones come last, in
+-- a group of their own, and only when nothing asks for ones still to do.
+-- filters is { which, zone, dungeon, ready, done }, from Quests.
 function Catalogue:Find(words, skip, here, filters)
-    local out, count = {}, 0
+    local out, past, count, over = {}, {}, 0, 0
     if not ns.db.searchAll or filters.which == "log" or not self:Enough(words, filters) then return out end
     local most = (filters.zone or filters.dungeon) and WIDE or MOST
     local mine = UnitLevel("player") or 0
+    local old = filters.done and filters.which == "all" and not filters.ready
+    local function add(list, id, finished, high)
+        local rows, _, first = {}, nil, nil
+        if not finished then _, first = before(id) end
+        if zones[id] then
+            rows[1] = { text = ("%s %.1f, %.1f"):format(zones[id], xs[id] or 0, ys[id] or 0), state = finished and "done" or "open" }
+        end
+        if dungeons[id] then rows[#rows + 1] = { text = dungeons[id], state = finished and "done" or "open" } end
+        if high and not finished then rows[#rows + 1] = { text = "From level " .. levels[id], state = "alert" } end
+        if first then rows[#rows + 1] = { text = "After " .. first, state = "alert" } end
+        -- hit keeps those lines open.
+        list[#list + 1] = { id = id, title = titles[id], level = 0, zone = zones[id] or "", objectives = rows, found = true, hit = true, finished = finished }
+    end
     for _, id in ipairs(search(words, here, filters)) do
         local high = (levels[id] or 0) > mine
-        if not skip[id] and not C_QuestLog.IsQuestFlaggedCompleted(id) and not (filters.ready and (high or before(id))) then
-            count = count + 1
-            if count <= most then
-                local rows, _, first = {}, before(id)
-                if zones[id] then
-                    rows[1] = { text = ("%s %.1f, %.1f"):format(zones[id], xs[id] or 0, ys[id] or 0), state = "open" }
+        if not skip[id] then
+            if C_QuestLog.IsQuestFlaggedCompleted(id) then
+                if old then
+                    over = over + 1
+                    if over <= most then add(past, id, true, high) end
                 end
-                if dungeons[id] then rows[#rows + 1] = { text = dungeons[id], state = "open" } end
-                if high then rows[#rows + 1] = { text = "From level " .. levels[id], state = "alert" } end
-                if first then rows[#rows + 1] = { text = "After " .. first, state = "alert" } end
-                -- hit keeps those lines open.
-                out[count] = { id = id, title = titles[id], level = 0, zone = zones[id] or "", objectives = rows, found = true, hit = true }
+            elseif not (filters.ready and (high or before(id))) then
+                count = count + 1
+                if count <= most then add(out, id, false, high) end
             end
         end
     end
-    local name = count > most and ("Not started (%d of %d)"):format(most, count) or "Not started"
-    for _, quest in ipairs(out) do quest.group = name end
+    local function name(list, text, total)
+        if total > most then text = ("%s (%d of %d)"):format(text, most, total) end
+        for _, quest in ipairs(list) do quest.group = text end
+    end
+    name(out, "Not started", count)
+    name(past, "Completed", over)
+    for _, quest in ipairs(past) do out[#out + 1] = quest end
     return out
 end

@@ -388,9 +388,9 @@ end
 -- through, the ones that would make no sense are off.
 function Quests.SearchFilters()
     local db = ns.db
-    if not db.searchFilters then return { which = "all" } end
+    if not db.searchFilters then return { which = "all", done = db.findDone } end
     local any = ns.Catalogue:Any()
-    return { which = any and db.findWhich or "all", zone = db.findZone, dungeon = db.findDungeon, ready = any and db.findReady }
+    return { which = any and db.findWhich or "all", zone = db.findZone, dungeon = db.findDungeon, ready = any and db.findReady, done = db.findDone }
 end
 
 -- self.words is what to look for, or nil to leave the list as it is. It can be

@@ -50,6 +50,7 @@ ns.DEFAULTS = {
     findZone = false,
     findReady = false,    -- hides quests that can't be started yet
     findDungeon = false,  -- raids too
+    findDone = true,      -- completed quests as well, below the rest
     showLevel = true,
     difficultyColour = true,
     showDistance = false,     -- yards, beside the title
@@ -92,7 +93,7 @@ local WHATS_NEW = {
         { title = "Progress bars", text = "Objectives with something to count have a thin bar that fills as you go." },
         { title = "A flash for finishing", text = "Objectives and quests glow as you complete them. There's an optional sound too, under Quests, Display in settings." },
         { title = "Search", text = "Click the magnifying glass in the header to find a quest by name or zone. On Forever that includes ones you haven't picked up yet, and where they start. On Retail, Zygor adds those." },
-        { title = "Search filters", text = "Under the search box, narrow things down to quests you have, new ones, this zone, ones you can start now, or dungeons. Try Zone and Can start with nothing typed for everything you could do right here." },
+        { title = "Search filters", text = "Under the search box, narrow things down to quests you have, new ones, this zone, ones you can start now, or dungeons. Try Zone and Can start with nothing typed for everything you could do right here. Quests you've completed are at the bottom with a tick." },
         { title = "Open once started", text = "Collapsed quests can open by themselves once you make some progress. Turn on Collapse objectives, then Open once started, under Quests, Display in settings." },
         { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items, and how your party is getting on." },
         { title = "Wowhead links", text = "Right-click menus have a Wowhead link, ready to copy." },

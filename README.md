@@ -22,7 +22,7 @@ None of it moves in combat, so opening the log and using a quest-starting item
 from the list wait until the fight ends.
 
 - `/dt` opens settings, `/dt toggle` turns the list on or off.
-- `/dt search [words]` finds any quest, past the filters, as does the magnifying glass in the header. Quests you haven't picked up come from Dovetail's own list on Forever, and from Zygor's guides on either client. The row under the search box narrows it to quests in your log, new ones, this zone, ones you can start now, or dungeon and raid quests. Zone and Dungeon work with nothing typed. The level and dungeon of quests you haven't picked up are only known on Forever.
+- `/dt search [words]` finds any quest, past the filters, as does the magnifying glass in the header. Quests you haven't picked up come from Dovetail's own list on Forever, and from Zygor's guides on either client. The row under the search box narrows it to quests in your log, new ones, this zone, ones you can start now, or dungeon and raid quests. Zone and Dungeon work with nothing typed. Quests you've completed are listed last with a tick, and Done turns them off. The level and dungeon of quests you haven't picked up are only known on Forever.
 - `/dt standalone` switches between Zygor's window and its own.
 - `/dt collapse` collapses or expands the list, `/dt all` switches between tracked and all quests.
 

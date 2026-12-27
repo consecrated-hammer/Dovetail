@@ -21,6 +21,7 @@ local STATE = { failed = { 0.85, 0.25, 0.25 }, ready = { 0.1, 0.8, 0.1 }, done =
 -- Frame levels above the panel's: the click layer covers the rows, and the
 -- small buttons and the resize edge stay reachable over it.
 local COVER, SMALL, EDGE = 10, 20, 30
+local TICK = "Interface\\RaidFrame\\ReadyCheck-Ready"
 
 local function skin(name)
     local zgv = ns.Zygor()
@@ -92,6 +93,8 @@ local FINDERS = {
     { text = "Can start", hint = ns.Catalogue.own and "Hide ones that need a higher level or another quest first"
         or "Hide ones that need another quest first", key = "findReady", when = anyNew },
     { text = "Dungeon", hint = ns.Catalogue.own and "Only dungeon and raid quests" or "Only dungeon and raid quests in your log", key = "findDungeon" },
+    -- This one adds rather than narrows, and it's on to begin with, so it doesn't light More.
+    { text = "Done", hint = "Also show completed quests, unless New or Can start is on", label = "Completed", key = "findDone", when = anyNew, adds = true },
 }
 for _, list in ipairs({ FILTERS, FINDERS }) do
     for _, filter in ipairs(list) do
@@ -164,7 +167,7 @@ local function moreFinders()
 end
 local function moreFindersOn()
     for _, chip in ipairs(Dock.panel.find.chips) do
-        if chip.pushed and chip.filter.get() then return true end
+        if chip.pushed and not chip.filter.adds and chip.filter.get() then return true end
     end
     return false
 end
@@ -552,6 +555,7 @@ local function tooltip(quest)
     GameTooltip:SetOwner(owner or panel,
         left > UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2 and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
     GameTooltip:SetText(quest.title, 1, 0.82, 0)
+    if quest.finished then GameTooltip:AddLine("Completed", 0.4, 0.85, 0.4) end
     local index = C_QuestLog.GetLogIndexForQuestID(quest.id)
     local _, summary = nil, nil
     if index and GetQuestLogQuestText then _, summary = GetQuestLogQuestText(index) end
@@ -788,11 +792,19 @@ local function taskMark(quest)
 end
 
 -- The game's own quest discs: "?" ready, "..." in progress, brighter when
--- focused, and a plain "!" for a quest not taken yet.
+-- focused, and a plain "!" for a quest not taken yet, or a tick for a completed one.
 local function paintIcon(row, quest, focused, size)
     local icon = row.icon
     icon:SetSize(size, size)
     icon:EnableMouse(quest.inLog or quest.task and true or false)
+    if quest.finished then
+        icon.disc:Hide()
+        icon.mark:SetTexCoord(0, 1, 0, 1)
+        icon.mark:SetTexture(TICK)
+        icon.mark:SetSize(size * 0.8, size * 0.8)
+        icon.glow:SetTexture(nil)
+        return icon:Show()
+    end
     local new = quest.offer or quest.starter or quest.found
     local disc = focused and "UI-QuestPoi-QuestNumber-SuperTracked" or "UI-QuestPoi-QuestNumber"
     local mark = quest.task and taskMark(quest) or quest.complete and "UI-QuestIcon-TurnIn-Normal"
@@ -922,6 +934,7 @@ end
 -- As Blizzard's list does it: by the quest's own difficulty, ready or not.
 -- Green for ready would pass for an easy quest.
 local function titleColour(quest)
+    if quest.finished then return 0.6, 0.6, 0.6 end
     if ns.db.difficultyColour and not quest.task then
         local rate = C_PlayerInfo and C_PlayerInfo.GetContentDifficultyQuestForPlayer
         local c
@@ -1100,6 +1113,7 @@ function Dock:Layout(quests)
             row.quest, row.isTitle = quest, true
             local text = quest.title .. (quest.tag and quest.tag ~= "" and (" " .. quest.tag) or "")
             if ns.db.showLevel and quest.level > 0 then text = ("[%d] %s"):format(quest.level, text) end
+            if quest.finished and not icon then text = ("|T%s:0|t %s"):format(TICK, text) end
             local shut = isShut(quest)
             y = place(row, text, indent, y, size, false, #quest.objectives > 0 and not (ns.Quests.words and quest.hit), shut, icon, ns.db.showDistance)
             row.text:SetTextColor(titleColour(quest))
