@@ -78,8 +78,31 @@ local FILTERS = {
             ns.db.sort = ns.db.sort == "distance" and (ns.db.sortBefore or "tracked") or "distance"
         end },
 }
-for _, filter in ipairs(FILTERS) do
-    if filter.key then filter.get, filter.flip = flag(filter.key) end
+
+-- The search's own. In log and New are two ends of one switch.
+local function which(value)
+    return function() return ns.db.findWhich == value end,
+        function() ns.db.findWhich = ns.db.findWhich == value and "all" or value end
+end
+local function anyNew() return ns.Catalogue:Any() end
+local FINDERS = {
+    { text = "In log", hint = "Only quests you have", which = "log", when = anyNew },
+    { text = "New", hint = "Only quests you haven't picked up", which = "new", when = anyNew },
+    { text = "Zone", hint = "Only quests in this zone", key = "findZone" },
+    { text = "Can start", hint = ns.Catalogue.own and "Hide ones that need a higher level or another quest first"
+        or "Hide ones that need another quest first", key = "findReady", when = anyNew },
+    { text = "Dungeon", hint = ns.Catalogue.own and "Only dungeon and raid quests" or "Only dungeon and raid quests in your log", key = "findDungeon" },
+}
+for _, list in ipairs({ FILTERS, FINDERS }) do
+    for _, filter in ipairs(list) do
+        filter.label = filter.label or filter.text
+        if filter.which then filter.get, filter.flip = which(filter.which) end
+        if filter.key then filter.get, filter.flip = flag(filter.key) end
+    end
+end
+
+local function applies(filter)
+    return not (filter.zygor and not ns.Zygor() or filter.when and not filter.when())
 end
 
 local KINDS = {
@@ -106,7 +129,7 @@ local function moreItems()
         func = function() flip(); ns.Refresh() end }
     for _, chip in ipairs(Dock.panel.bar.chips) do
         local filter = chip.filter
-        if (chip.pushed or not ns.db.filterBar) and not (filter.zygor and not ns.Zygor()) then
+        if (chip.pushed or not ns.db.filterBar) and applies(filter) then
             items[#items + 1] = { text = filter.label, checked = filter.get(), func = function() filter.flip(); ns.Refresh() end }
         end
     end
@@ -128,10 +151,28 @@ local function moreOn()
     return false
 end
 
-local function buildBar(panel)
+-- The search's More has only what a narrow window pushed off.
+local function moreFinders()
+    local items = {}
+    for _, chip in ipairs(Dock.panel.find.chips) do
+        local filter = chip.filter
+        if chip.pushed then
+            items[#items + 1] = { text = filter.label, checked = filter.get(), func = function() Dock:Find(filter) end }
+        end
+    end
+    return items
+end
+local function moreFindersOn()
+    for _, chip in ipairs(Dock.panel.find.chips) do
+        if chip.pushed and chip.filter.get() then return true end
+    end
+    return false
+end
+
+local function buildBar(panel, filters, down, flip, items, lit)
     local bar = CreateFrame("Frame", nil, panel)
-    bar:SetPoint("TOPLEFT", panel.header, "BOTTOMLEFT", 0, -1)
-    bar:SetPoint("TOPRIGHT", panel.header, "BOTTOMRIGHT", 0, -1)
+    bar:SetPoint("TOPLEFT", panel.header, "BOTTOMLEFT", 0, -down)
+    bar:SetPoint("TOPRIGHT", panel.header, "BOTTOMRIGHT", 0, -down)
     bar:SetHeight(BAR)
     local function add(filter)
         local chip = CreateFrame("Button", nil, bar)
@@ -143,9 +184,8 @@ local function buildBar(panel)
         chip.text:SetPoint("LEFT", chip.dot, "RIGHT", 3, 0)
         chip.filter = filter
         chip:SetScript("OnClick", function(self)
-            if filter.open then return HC.Menu:Open(moreItems(), self) end
-            filter.flip()
-            ns.Refresh()
+            if filter.open then return HC.Menu:Open(items(), self) end
+            flip(filter)
         end)
         chip:SetScript("OnEnter", function(self)
             self.text:SetTextColor(1, 1, 1)
@@ -154,12 +194,12 @@ local function buildBar(panel)
             GameTooltip:SetText(filter.hint, 1, 1, 1)
             GameTooltip:Show()
         end)
-        chip:SetScript("OnLeave", function() GameTooltip:Hide(); Dock:PaintBar() end)
+        chip:SetScript("OnLeave", function() GameTooltip:Hide(); Dock:PaintBar(bar) end)
         return chip
     end
     bar.chips = {}
-    for index, filter in ipairs(FILTERS) do bar.chips[index] = add(filter) end
-    bar.more = add({ text = "More", hint = "More filters", open = true, get = moreOn })
+    for index, filter in ipairs(filters) do bar.chips[index] = add(filter) end
+    bar.more = add({ text = "More", hint = "More filters", open = true, get = lit })
     return bar
 end
 
@@ -225,12 +265,14 @@ local function paintDot(chip)
 end
 
 -- The filters sit on the left and the sort on the right. Filters that don't fit
--- a narrow Zygor window move into the More menu.
-function Dock:PaintBar()
+-- a narrow Zygor window move into the More menu, which a search only has then.
+function Dock:PaintBar(bar)
+    bar = bar or self.panel.bar
     local x = PAD - 3
     local edge = (self.width or 0) - 3
-    local chips = self.panel.bar.chips
-    local more = self.panel.bar.more
+    local chips, more = bar.chips, bar.more
+    local spare = bar == self.panel.find
+    local all = x
     local function paintChip(chip)
         setFont(chip.text, math.max(7, math.min(10, textSize() - 2)), false)
         chip.text:SetText(chip.filter.text)
@@ -245,15 +287,17 @@ function Dock:PaintBar()
         if chip.filter.right then
             chip:SetPoint("RIGHT", 3 - PAD, 0)
             edge = edge - chip.width - 6
+        elseif applies(chip.filter) then
+            all = all + chip.width + 2
         end
     end
-    local full = false
+    local full, fits = false, spare and all <= edge
     for _, chip in ipairs(chips) do
-        if chip.filter.zygor and not ns.Zygor() then
+        if not applies(chip.filter) then
             chip.pushed = false
             chip:Hide()
         elseif not chip.filter.right then
-            full = full or x + chip.width + 2 + more.width > edge
+            full = full or not fits and x + chip.width + 2 + more.width > edge
             chip.pushed = full
             chip:SetPoint("LEFT", x, 0)
             chip:SetShown(not full)
@@ -261,6 +305,7 @@ function Dock:PaintBar()
         end
     end
     more:SetPoint("LEFT", x, 0)
+    more:SetShown(not fits)
     paintDot(more)
 end
 
@@ -380,8 +425,10 @@ local function build(parent)
     header:SetScript("OnLeave", function(self) self.label:SetTextColor(1, 1, 1); GameTooltip:Hide() end)
     panel.header = header
 
-    panel.bar = buildBar(panel)
+    panel.bar = buildBar(panel, FILTERS, 1, function(filter) filter.flip(); ns.Refresh() end, moreItems, moreOn)
     panel.search = buildSearch(panel)
+    panel.find = buildBar(panel, FINDERS, FIND + 3, function(filter) Dock:Find(filter) end, moreFinders, moreFindersOn)
+    panel.find:Hide()
     panel.none = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     panel.none:SetText("No quests match")
     panel.none:Hide()
@@ -1337,7 +1384,9 @@ end
 
 -- What the filter bar or the search box takes up.
 function Dock:BarRoom()
-    return self.searching and FIND + 3 or ns.db.filterBar and BAR + 2 or 0
+    local bar = BAR + 2
+    if self.searching then return FIND + 3 + (ns.db.searchFilters and bar or 0) end
+    return ns.db.filterBar and bar or 0
 end
 
 -- Space under the rows: enough to keep them clear of the resize corner.
@@ -1416,6 +1465,7 @@ function Dock:Drag()
         self:Layout(ns.Quests.list)
         self:Fit(false)
         if ns.db.filterBar then self:PaintBar() end
+        self:PaintBar(self.panel.find)
         self:Scroll(self.offset)
     end
     local moved = (select(2, GetCursorPosition()) - grip.from) / self.panel:GetEffectiveScale()
@@ -1472,12 +1522,16 @@ function Dock:Render()
     self:Fit(folded)
     panel.view:SetShown(not folded)
     panel.search:SetShown(self.searching or false)
-    panel.none:SetText(ns.Catalogue.busy and "Still looking..." or "No quests match")
+    local short = ns.Quests.words and ns.Quests.filters.which == "new" and not ns.Catalogue:Enough(ns.Quests.words, ns.Quests.filters)
+    panel.none:SetText(short and "Type 3 letters, or pick Zone" or ns.Catalogue.busy and "Still looking..." or "No quests match")
     panel.none:SetShown(ns.Quests.words and #quests == 0 or false)
     panel.none:SetPoint("TOPLEFT", panel.view, "TOPLEFT", PAD, -1)
     local bar = ns.db.filterBar and not folded and not self.searching
     panel.bar:SetShown(bar)
     if bar then self:PaintBar() end
+    local find = self.searching and ns.db.searchFilters and not folded or false
+    panel.find:SetShown(find)
+    if find then self:PaintBar(panel.find) end
     panel.view:ClearAllPoints()
     panel.view:SetPoint("TOPLEFT", panel.header, "BOTTOMLEFT", 0, -3 - (folded and 0 or self:BarRoom()))
     panel.view:SetPoint("BOTTOMRIGHT", 0, self:Foot())
@@ -1524,9 +1578,10 @@ function Dock:Check(force)
     -- A fight or place that collapses the list ends a search begun before it.
     local why = self:FoldReason()
     if self.searching and why and why ~= self.reason then self:StopSearch() end
-    -- Nor does an empty box wait forever.
+    -- Nor does an empty box wait forever, unless its filters are showing something.
+    if ns.Quests.words and #ns.Quests.list > 0 then self.typed = GetTime() end
     local wait = ns.db.searchIdle
-    if self.searching and wait > 0 and not ns.Quests.words and GetTime() - self.typed >= wait then
+    if self.searching and wait > 0 and not ns.Quests:Typed() and GetTime() - self.typed >= wait then
         self:StopSearch()
         force = true
     end
@@ -1601,6 +1656,13 @@ function Dock:StopSearch()
     ns.Quests:Search(nil)
     self.panel.search:SetText("")
     self.panel.search:ClearFocus()
+end
+
+-- Flips one of the search's filters.
+function Dock:Find(filter)
+    filter.flip()
+    self.typed, self.offset = GetTime(), 0
+    ns.Refresh()
 end
 
 -- Opens the search box, with words in it if given, or closes it.

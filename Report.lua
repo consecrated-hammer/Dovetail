@@ -44,6 +44,8 @@ local function window(add)
         add("Collapsed: " .. yes(Dock:Folded()) .. (reason and " (" .. reason .. ")" or ""))
     end
     add("Searching: " .. yes(ns.Quests.words))
+    local on = ns.Quests.SearchFilters()
+    add(("Search filters: %s%s%s%s"):format(on.which, on.zone and ", zone" or "", on.ready and ", can start" or "", on.dungeon and ", dungeon" or ""))
     add(("Quests known to search: %d%s"):format(ns.Catalogue:Size(), ns.Catalogue.busy and ", still reading" or ""))
     add("In combat: " .. yes(InCombatLockdown()))
     add("Blizzard quests: " .. (ns.Others.blizzard and "hidden" or "untouched"))

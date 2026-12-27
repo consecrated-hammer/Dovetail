@@ -78,12 +78,27 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits,
     y = check(panel, y, "Filter bar", "Quick filters under the header.", "filterBar")
     y = check(panel, y, "Ready count", "Quests to hand in, before the total.", "readyCount")
     y = check(panel, y, "Quest log button", "Beside the gear. Not in combat.", "logButton")
+    _, y = UI.Header(panel, "Search", y)
     y = check(panel, y, "Search button", "Finds quests by name, zone or objective.", "searchButton")
     y = check(panel, y, "Search quests not started", (ns.Catalogue.own or ns.Zygor()) and "Finds ones that aren't in your log too." or "Needs Zygor.", "searchAll")
     _, y = UI.Slider(panel, "Close empty search", "When nothing's been typed.", y, 0, 120, 5,
         get("searchIdle"), set("searchIdle"), function(value) return value == 0 and "Never" or ("%d s"):format(value) end)
+    y = check(panel, y, "Search filters", "Under the search box. They only affect the search.", "searchFilters")
+    local function newToo() return ns.db.searchFilters and ns.Catalogue:Any() end
+    y, row, button = choice(panel, y, "Search in", "The In log and New filters.", "findWhich",
+        { "all", "log", "new" }, { "All quests", "In your log", "Not picked up" })
+    needs(panel, newToo, row, button)
+    y, row = check(panel, y, "Search this zone", "Works with nothing typed.", "findZone")
+    needs(panel, "searchFilters", row)
+    y, row = check(panel, y, "Search ones you can start", ns.Catalogue.own and "Hides ones above your level, or after another quest."
+        or "Hides ones after another quest.", "findReady")
+    needs(panel, newToo, row)
+    y, row = check(panel, y, "Search dungeon quests", ns.Catalogue.own and "Raids too. Works with nothing typed."
+        or "Raids too. Only ones in your log.", "findDungeon")
+    needs(panel, "searchFilters", row)
     return reset(panel, y, "window", { "standalone", "dockOpen", "zygorHidden", "side", "gap", "width", "locked", "maxHeight", "fitHeight",
-        "dragHeight", "filterBar", "readyCount", "logButton", "searchButton", "searchAll", "searchIdle" })
+        "dragHeight", "filterBar", "readyCount", "logButton", "searchButton", "searchAll", "searchIdle",
+        "searchFilters", "findWhich", "findZone", "findReady", "findDungeon" })
 end)
 
 -- When things show, on HammerCore's own Visibility page.

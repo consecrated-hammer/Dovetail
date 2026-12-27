@@ -383,18 +383,51 @@ end
 
 -- ── Search ────────────────────────────────────────────────────────────────
 
--- The words to look for, or nil. A search looks through the whole log, past
--- every filter, and isn't saved.
+-- What the search's own filters come to: { which = "all" | "log" | "new", zone,
+-- dungeon, ready }. With the filters put away, or nothing but the log to look
+-- through, the ones that would make no sense are off.
+function Quests.SearchFilters()
+    local db = ns.db
+    if not db.searchFilters then return { which = "all" } end
+    local any = ns.Catalogue:Any()
+    return { which = any and db.findWhich or "all", zone = db.findZone, dungeon = db.findDungeon, ready = any and db.findReady }
+end
+
+-- self.words is what to look for, or nil to leave the list as it is. It can be
+-- empty, when a filter is enough to go on.
+local typed
+local function aim()
+    local filters = Quests.SearchFilters()
+    local browse = filters.which ~= "all" or filters.zone or filters.dungeon
+    Quests.filters = filters
+    Quests.words = typed and (#typed > 0 or browse) and typed or nil
+end
+
+-- Starts or changes a search, or ends it with nil. It looks through the whole
+-- log, past the list's own filters, and the words aren't saved.
 function Quests:Search(text)
-    local words = {}
-    for word in (text or ""):lower():gmatch("%S+") do words[#words + 1] = word end
-    self.words = #words > 0 and words or nil
+    typed = text and {} or nil
+    for word in (text or ""):lower():gmatch("%S+") do typed[#typed + 1] = word end
+    aim()
+end
+
+-- Whether anything's been typed.
+function Quests:Typed()
+    return typed ~= nil and #typed > 0
+end
+
+-- The client's quest types: raids, dungeons, heroics, and raids by size.
+local INSIDE = { [62] = true, [81] = true, [85] = true, [88] = true, [89] = true }
+local function isDungeon(questID)
+    local info = C_QuestLog.GetQuestTagInfo and C_QuestLog.GetQuestTagInfo(questID)
+    return info and INSIDE[info.tagID] or ns.Catalogue:Dungeon(questID) ~= nil
 end
 
 -- Every word has to be somewhere in the title, zone or objectives. quest.hit
 -- says the objectives were needed, so they have to show.
 local function matches(quest)
-    local name = (quest.title .. " " .. (quest.tag or "") .. " " .. (quest.task and "" or quest.zone)):lower()
+    local name = (quest.title .. " " .. (quest.tag or "") .. " " .. (quest.task and "" or quest.zone)
+        .. " " .. (ns.Catalogue:Dungeon(quest.id) or "")):lower()
     local parts, hit = {}, false
     for _, obj in ipairs(quest.objectives) do
         if not obj.timer then parts[#parts + 1] = obj.text:lower() end
@@ -410,13 +443,23 @@ local function matches(quest)
     return true
 end
 
+-- A quest in the log has been started, so ready has nothing to say about it.
+local function found(quest, here, near)
+    local filters = Quests.filters
+    if filters.which == "new" and quest.inLog then return false end
+    if filters.zone and not (quest.task or quest.zone == here or near[quest.id]) then return false end
+    if filters.dungeon and not isDungeon(quest.id) then return false end
+    return matches(quest)
+end
+
 -- Applies the filters and the limit to a sorted list. Pinned, focused, urgent
 -- and current guide quests pass every filter; the limit never cuts the focused
 -- or urgent ones. World quests and bonus objectives pass both: they're already
 -- only what's around the player or tracked. Each kind of quest has its own switch.
 local function trim(list, here)
     local db, focus = ns.db, Quests:Focused()
-    local near, passed = db.zoneOnly and onMap(), {}
+    local searching = Quests.words ~= nil
+    local near, passed = (searching and Quests.filters.zone or not searching and db.zoneOnly) and onMap(), {}
     local function passes(quest)
         if quest.attention then return true end
         if db.attention and db.attentionOnly then return false end
@@ -426,12 +469,12 @@ local function trim(list, here)
         if near and not (quest.zone == here or near[quest.id]) then return false end
         return not (db.hideLow and C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(quest.id))
     end
-    local pass = Quests.words and matches or passes
+    local pass = searching and found or passes
     for _, quest in ipairs(list) do
-        if pass(quest) then passed[#passed + 1] = quest end
+        if pass(quest, here, near) then passed[#passed + 1] = quest end
     end
     list = passed
-    if not Quests.words and db.maxQuests > 0 and #list > db.maxQuests then
+    if not searching and db.maxQuests > 0 and #list > db.maxQuests then
         local kept = {}
         for index, quest in ipairs(list) do
             if index <= db.maxQuests or quest.attention or quest.task then
@@ -454,6 +497,7 @@ end
 function Quests:Build()
     local db, pinned, hidden = ns.db, ns.Char().pinned, ns.Char().hidden
     local byID, order, watched = {}, {}, {}
+    aim() -- a filter may have changed since the last look
     local zone
     for index = 1, (C_QuestLog.GetNumQuestLogEntries() or 0) do
         local info = C_QuestLog.GetInfo(index)
@@ -568,7 +612,7 @@ function Quests:Build()
         for questID in pairs(byID) do skip[questID] = true end
         for questID in pairs(seen) do skip[questID] = true end
         for questID in pairs(hidden) do skip[questID] = true end
-        for _, quest in ipairs(ns.Catalogue:Find(self.words, skip, here)) do list[#list + 1] = quest end
+        for _, quest in ipairs(ns.Catalogue:Find(self.words, skip, here, self.filters)) do list[#list + 1] = quest end
     end
     self.list = list
     return list

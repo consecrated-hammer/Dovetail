@@ -10,11 +10,12 @@ ns.Catalogue = Catalogue
 local BATCH = 1e6 -- bytes of guide text a frame
 local TASK = 2000 -- what a quest's line costs, in the same coin
 local LEAST = 3 -- letters before looking; fewer match thousands
-local MOST = 25 -- quests listed at once
+local MOST, WIDE = 25, 100 -- quests listed at once, and within a zone or dungeons
 
 -- By quest ID. Plain columns, as there can be over 20,000.
 local titles, zones, xs, ys, keys = {}, {}, {}, {}, {}
 local firsts, needs = {}, {} -- the list's own chains
+local levels, dungeons = {}, {} -- the lowest level that can start it, and where it goes, from the list
 -- By quest ID, from Zygor: true once it has said where, false if only that it's
 -- one for this character. Its word beats the list's either way.
 local guided, barred = {}, {}
@@ -24,7 +25,7 @@ local cache = {}
 local function put(id, title, zone, x, y)
     titles[id] = titles[id] or title
     if zone then zones[id], xs[id], ys[id] = zone, x, y end
-    keys[id] = (titles[id] .. " " .. (zones[id] or "")):lower()
+    keys[id] = (titles[id] .. " " .. (zones[id] or "") .. " " .. (dungeons[id] or "")):lower()
 end
 
 -- ── Dovetail's list ───────────────────────────────────────────────────────
@@ -49,11 +50,12 @@ local listAt = Catalogue.own and 1 -- nil once it's all read
 local function readList(room)
     local data = ns.QuestData
     while listAt and room > 0 do
-        local id, map, x, y, faction, classes, races, first, need, title, after = data:match(
-            "^(%d+)|(%d*)|([%d.]*)|([%d.]*)|(%a*)|([%d ]*)|([%d ]*)|([%d ]*)|(%d*)|([^\n]+)\n()", listAt)
+        local id, map, x, y, faction, classes, races, first, need, level, dungeon, title, after = data:match(
+            "^(%d+)|(%d*)|([%d.]*)|([%d.]*)|(%a*)|([%d ]*)|([%d ]*)|([%d ]*)|(%d*)|(%d*)|([^|\n]*)|([^\n]+)\n()", listAt)
         listAt, room = after, room - TASK
         if id and (faction == "" or faction == me.faction) and has(classes, me.class) and has(races, me.race) then
             id = tonumber(id)
+            levels[id], dungeons[id] = tonumber(level), dungeon ~= "" and dungeon or nil
             put(id, title, map ~= "" and mapName(tonumber(map)) or nil, tonumber(x), tonumber(y))
             if first ~= "" then firsts[id], needs[id] = first, tonumber(need) end
         end
@@ -162,28 +164,32 @@ local function listed(id)
     if not firsts[id] then return nil end
     local chain, need = {}, needs[id]
     for first in firsts[id]:gmatch("%d+") do chain[#chain + 1] = tonumber(first) end
-    -- "Two of these five" has no short way to say it.
-    if need and need > 1 and need < #chain then return nil end
-    table.insert(chain, 1, need == 1 and "OR" or "AND")
+    table.insert(chain, 1, need == 1 and "OR" or need or "AND")
     return chain
 end
 
--- What has to be done first, if it's known: an ID, or { "AND" | "OR", ... }.
+-- Whether something has to be done first, and what, if it can be put shortly.
+-- A chain is an ID, or { "AND" | "OR" | how many, ... }.
 local function before(id)
     local zgv = ns.Zygor()
     local chain = zgv and type(zgv.Chains) == "table" and zgv.Chains[id] or listed(id)
-    if not chain then return nil end
+    if not chain then return false end
     if type(chain) ~= "table" then chain = { "AND", chain } end
-    local left = {}
+    local left, done, all = {}, 0, #chain - 1
+    local target = chain[1] == "OR" and 1 or math.min(tonumber(chain[1]) or all, all)
     for index = 2, #chain do
         local need = tonumber(chain[index])
         if need and C_QuestLog.IsQuestFlaggedCompleted(need) then
-            if chain[1] == "OR" then return nil end
+            done = done + 1
         elseif need and titles[need] then
             left[#left + 1] = titles[need]
         end
     end
-    return #left > 0 and table.concat(left, chain[1] == "OR" and " or " or ", ") or nil
+    -- One this character can't do is unknown here, so it can't hold anything up.
+    if done >= target or #left == 0 then return false end
+    -- "Two of these five" has no short way to say it.
+    if target > 1 and target < all then return true end
+    return true, table.concat(left, target == 1 and " or " or ", ")
 end
 
 -- ── Searching ─────────────────────────────────────────────────────────────
@@ -198,6 +204,16 @@ function Catalogue:Open()
     end
 end
 
+-- Whether there's anywhere to find quests that aren't in the log.
+function Catalogue:Any()
+    return ns.db.searchAll and (self.own or ns.Zygor() ~= nil)
+end
+
+-- The dungeon or raid a quest is for, or just which of those it is.
+function Catalogue:Dungeon(id)
+    return dungeons[id]
+end
+
 function Catalogue:Size()
     local count = 0
     for _ in pairs(titles) do count = count + 1 end
@@ -205,13 +221,14 @@ function Catalogue:Size()
 end
 
 -- Every quest the words match: by title first, then this zone's, then by name.
-local function search(words, here)
-    local key = table.concat(words, " ")
+local function search(words, here, filters)
+    local key = table.concat(words, " ") .. (filters.zone and "|zone" or "") .. (filters.dungeon and "|dungeon" or "")
     if cache.key == key and cache.revision == revision and cache.here == here then return cache.found end
     local found, rank = {}, {}
     for id, text in pairs(keys) do
         local all, name = not (barred[id] and guided[id] == nil), nil
-        for _, word in ipairs(words) do
+        if filters.zone and zones[id] ~= here or filters.dungeon and not dungeons[id] then all = false end
+        for _, word in ipairs(all and words or {}) do
             if not text:find(word, 1, true) then all = false; break end
         end
         if all then
@@ -232,25 +249,36 @@ local function search(words, here)
     return found
 end
 
+-- Whether there's enough to go on. A zone or dungeons narrow it down by themselves.
+function Catalogue:Enough(words, filters)
+    return filters.zone or filters.dungeon or #table.concat(words) >= LEAST
+end
+
 -- The quests to list, leaving out finished ones and those in skip.
-function Catalogue:Find(words, skip, here)
+-- filters is { which, zone, dungeon, ready }, from Quests.
+function Catalogue:Find(words, skip, here, filters)
     local out, count = {}, 0
-    if not ns.db.searchAll or not words or #table.concat(words) < LEAST then return out end
-    for _, id in ipairs(search(words, here)) do
-        if not skip[id] and not C_QuestLog.IsQuestFlaggedCompleted(id) then
+    if not ns.db.searchAll or filters.which == "log" or not self:Enough(words, filters) then return out end
+    local most = (filters.zone or filters.dungeon) and WIDE or MOST
+    local mine = UnitLevel("player") or 0
+    for _, id in ipairs(search(words, here, filters)) do
+        local high = (levels[id] or 0) > mine
+        if not skip[id] and not C_QuestLog.IsQuestFlaggedCompleted(id) and not (filters.ready and (high or before(id))) then
             count = count + 1
-            if count <= MOST then
-                local rows, first = {}, before(id)
+            if count <= most then
+                local rows, _, first = {}, before(id)
                 if zones[id] then
                     rows[1] = { text = ("%s %.1f, %.1f"):format(zones[id], xs[id] or 0, ys[id] or 0), state = "open" }
                 end
+                if dungeons[id] then rows[#rows + 1] = { text = dungeons[id], state = "open" } end
+                if high then rows[#rows + 1] = { text = "From level " .. levels[id], state = "alert" } end
                 if first then rows[#rows + 1] = { text = "After " .. first, state = "alert" } end
                 -- hit keeps those lines open.
                 out[count] = { id = id, title = titles[id], level = 0, zone = zones[id] or "", objectives = rows, found = true, hit = true }
             end
         end
     end
-    local name = count > MOST and ("Not started (%d of %d)"):format(MOST, count) or "Not started"
+    local name = count > most and ("Not started (%d of %d)"):format(most, count) or "Not started"
     for _, quest in ipairs(out) do quest.group = name end
     return out
 end

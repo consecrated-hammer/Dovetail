@@ -24,6 +24,7 @@ InCombatLockdown = function() return combat end
 IsInGroup = function() return inGroup end
 UnitName = function() return "Tester" end
 UnitRace = function() return "Troll", "Troll", 8 end; UnitClass = function() return "Mage", "MAGE", 8 end
+local myLevel = 20; UnitLevel = function() return myLevel end
 UnitFactionGroup = function() return "Horde" end
 GetRealmName = function() return "Realm" end
 GetRealZoneText = function() return "Westfall" end
@@ -113,13 +114,14 @@ for line in io.lines(TOC) do
             local lines, whole = 0, 0
             for one in ns.QuestData:gmatch("[^\n]+") do
                 lines = lines + 1
-                if one:match("^%d+|%d*|[%d.]*|[%d.]*|[AH]?|[%d ]*|[%d ]*|[%d ]*|%d*|[^|]+$") then whole = whole + 1 end
+                if one:match("^%d+|%d*|[%d.]*|[%d.]*|[AH]?|[%d ]*|[%d ]*|[%d ]*|%d*|%d*|[^|]*|[^|]+$") then whole = whole + 1 end
             end
             equal(whole, lines, "every quest in the list reads"); assert(lines > 4000, "and there are plenty")
-            ns.QuestData = table.concat({ "901|1411|10.5|20.5|H|||||Listed Boars", "902|1411|1|2|A|||||Listed Alliance",
-                "903|1411|1|2||5 9||||Listed Priests", "904|||||8 9|2 8|901||Listed Crabs", "905||||||1 2|||Listed Humans",
-                "906|||||||901 904|1|Listed Either", "907|||||||901 902 904|2|Listed Some", "908|1411|1|2||||||Listed Moved",
-                "909|||||||||Listed Wrongly", "910|||||5||||Listed Ours" }, "\n") .. "\n"
+            ns.QuestData = table.concat({ "901|1411|10.5|20.5|H|||||10||Listed Boars", "902|1411|1|2|A|||||||Listed Alliance",
+                "903|1411|1|2||5 9||||||Listed Priests", "904|||||8 9|2 8|901||||Listed Crabs", "905||||||1 2|||||Listed Humans",
+                "906|||||||901 904|1|||Listed Either", "907|||||||901 902 904|2|||Listed Some", "908|1411|1|2||||||||Listed Moved",
+                "909|||||||||||Listed Wrongly", "910|||||5||||||Listed Ours",
+                "911|1411|3|4||||||30|Deadmines|Delving One", "912|||||||911||12|Raid|Delving Two" }, "\n") .. "\n"
         end
     end
 end
@@ -406,6 +408,79 @@ do -- Search
         .. "Listed Either|- After Listed Boars or Listed Crabs|Listed Moved|- Durotar 1.0, 2.0|Listed Some|Listed Wrongly",
         "Forever has its own list, less other factions, classes and races")
     wow.Click(glass); equal(ns.QuestData, nil, "which is let go once read")
+
+    -- The search's own filters
+    do
+        local find, zone, tagged = panel.find, GetRealZoneText, {}
+        local realTag = C_QuestLog.GetQuestTagInfo
+        C_QuestLog.GetQuestTagInfo = function(id) return tagged[id] and { tagID = tagged[id] } or nil end
+        local chip = {}
+        for _, one in ipairs(find.chips) do chip[one.filter.text] = one; one.dot.SetVertexColor = function(self, ...) self.vertex = { ... } end end
+        local function press(name) wow.Click(chip[name]); flush() end
+        equal(find.shown, false, "no row until a search opens"); local low = S:BarRoom()
+        wow.Click(glass); equal(find.shown, true, "then there is"); equal(texts(), before, "all off to begin with")
+        assert(S:BarRoom() > low, "with room of its own")
+        equal(chip["Zone"].shown, true, "zone always applies"); for _, name in ipairs({ "In log", "New", "Can start" }) do equal(chip[name].shown, true, name .. " too, with a list or Zygor") end
+        db.searchAll = false; ns.Refresh()
+        for _, name in ipairs({ "In log", "New", "Can start" }) do equal(chip[name].shown, false, name .. " needs somewhere to look") end
+        db.searchAll = true; ns.Refresh()
+        local saved = db.zoneOnly
+        press("Zone"); equal(db.findZone, true, "a click turns one on"); equal(db.zoneOnly, saved, "the list's own is left alone")
+        equal(chip["Zone"].dot.vertex[2], 0.85, "and lights it")
+        assert(texts():find("Harvest", 1, true) and texts():find("Spare", 1, true), "this zone, with nothing typed")
+        assert(not texts():find("Wolves", 1, true), "and nowhere else")
+        type_("spare"); equal(ns.Quests.count, 1, "words narrow it"); type_("wolves"); equal(ns.Quests.count, 0, "and don't widen it")
+        type_("")
+        tagged[3] = 81; press("Zone"); press("Dungeon"); assert(texts():find("Spare", 1, true) and not texts():find("Harvest", 1, true), "the game says what's a dungeon quest")
+        tagged[3] = 62; ns.Refresh(); assert(texts():find("Spare", 1, true), "raids count"); tagged[3] = 1; ns.Refresh()
+        assert(not texts():find("Spare", 1, true), "groups don't")
+        if RETAIL then equal(texts(), "", "nothing else is known on Retail"); equal(panel.none.shown, true, "and it says so") end
+        if not RETAIL then
+            equal(texts(), "Not started|Delving One|- Durotar 3.0, 4.0|- Deadmines|- From level 30|Delving Two|- Raid|- After Delving One", "ones to come, and what they need")
+            press("Can start"); equal(texts(), "", "neither can be started")
+            myLevel = 30; ns.Refresh(); assert(texts():find("Delving One", 1, true) and not texts():find("Two", 1, true), "until you're old enough")
+            done[911] = true; ns.Refresh(); equal(texts(), "Not started|Delving Two|- Raid", "and have done the first"); done[911], myLevel = nil, 20
+            press("Can start"); press("Dungeon"); type_("deadmines"); assert(texts():find("Delving One", 1, true), "a dungeon's name finds its quests")
+            type_("listed"); press("Can start")
+            equal(texts(), "Not started|Listed Boars|- Durotar 10.5, 20.5|Listed Moved|- Durotar 1.0, 2.0|Listed Wrongly", "chains hold back the rest, even one with no words for it")
+            done[901] = true; ns.Refresh(); assert(texts():find("Either", 1, true), "one of two will do"); assert(not texts():find("Some", 1, true), "one of the two it needs won't")
+            done[904] = true; ns.Refresh(); assert(texts():find("Some", 1, true), "both will"); done[901], done[904] = nil, nil
+            press("Can start"); type_(""); press("New")
+            equal(texts(), "", "New by itself waits for words"); equal(panel.none.text, "Type 3 letters, or pick Zone", "and asks for them")
+            type_("spare"); equal(texts(), "", "leaving out what you have"); type_("")
+            GetRealZoneText = function() return "Durotar" end
+            press("Zone"); equal(texts(), "Not started|Delving One|- Durotar 3.0, 4.0|- Deadmines|- From level 30|Listed Boars|- Durotar 10.5, 20.5|Listed Moved|- Durotar 1.0, 2.0",
+                "everything to pick up here")
+            press("Can start"); assert(not texts():find("Delving", 1, true) and texts():find("Boars", 1, true), "that you can start"); press("Can start")
+            GetRealZoneText = zone; press("Zone")
+            press("In log"); equal(db.findWhich, "log", "In log takes over from New"); equal(chip["New"].dot.vertex[2], 0.32, "which goes out")
+            type_("listed"); equal(texts(), "", "only what you have"); type_("spare"); equal(ns.Quests.count, 1, "is found")
+            db.searchAll = false; ns.Refresh(); equal(chip["In log"].shown, false, "with nowhere else to look it's put away")
+            db.findWhich = "new"; ns.Refresh(); equal(ns.Quests.count, 1, "and does nothing"); db.searchAll, db.findWhich = true, "all"
+            type_("")
+        else press("Dungeon") end
+        -- Remembered, and closing by itself
+        local now, realTime = 10, GetTime
+        GetTime = function() return now end
+        press("Zone"); wow.Click(glass); equal(find.shown, false, "the row goes with the box"); equal(texts(), before, "and the list is itself again")
+        wow.Click(glass); equal(db.findZone, true, "a filter is remembered"); now = 100; tick(); equal(box.shown, true, "one that's showing something keeps the box open")
+        box.scripts.OnEnterPressed(box); equal(box.shown, true, "as does Enter")
+        press("Zone"); now = 125; tick(); equal(box.shown, true, "a click starts the wait again"); now = 131; tick(); equal(box.shown, false, "then it closes")
+        GetTime = realTime
+        -- A narrow window
+        wow.Click(glass); local wide = S.width
+        S.width = 2000; S:PaintBar(find); equal(find.more.shown, false, "no More when they all fit")
+        S.width = 60; S:PaintBar(find); equal(find.more.shown, true, "or one when they don't"); equal(chip["Dungeon"].shown, false, "with the last ones in it")
+        local open, list = ns.HammerCore.Menu.Open, nil
+        ns.HammerCore.Menu.Open = function(_, items) list = items end; wow.Click(find.more); ns.HammerCore.Menu.Open = open
+        equal(list[#list].text, "Dungeon", "by name"); list[#list].func(); equal(db.findDungeon, true, "and they work from there"); db.findDungeon = false
+        S.width = wide
+        -- The setting
+        db.findZone, db.searchFilters = true, false; ns.Refresh(); equal(find.shown, false, "the row can go"); equal(texts(), before, "and its filters with it")
+        db.findZone, db.searchFilters = false, true; wow.Click(glass); equal(texts(), before, "nothing left behind")
+        C_QuestLog.GetQuestTagInfo = realTag; done[911], done[912] = true, true
+    end
+
     local many = {}
     for i = 1, 40 do many[i] = ("accept Errand %02d##%d |goto Durotar 1,2"):format(i, 500 + i) end
     ZGV.registeredguides = { { missing = true }, { rawdata = table.concat({ "step",
@@ -434,6 +509,11 @@ do -- Search
     type_("listed ours"); equal(texts(), "Not started|Listed Ours|- Westfall 5.0, 6.0", "both ways")
     type_("oe"); equal(texts(), "", "two letters are too few")
     type_("errand"); equal(S.rows[1].text.text, "Not started (25 of 40)", "long lists are cut, and say so")
+    type_(""); db.findZone, db.findWhich = true, "new"; ns.Refresh()
+    equal(texts(), "Not started|Later Foes|- Westfall 48.3, 74.3|- After Hidden Foes|Listed Moved|- Westfall 3.0, 4.0|Listed Ours|- Westfall 5.0, 6.0",
+        "a zone's guide quests, with nothing typed")
+    db.findReady = true; ns.Refresh(); assert(not texts():find("Later Foes", 1, true), "Zygor's chains hold one back")
+    assert(texts():find("Listed Ours", 1, true), "but not the rest"); db.findZone, db.findWhich, db.findReady = false, "all", false
     done[101] = true; type_("later foes"); equal(texts(), "Not started|Later Foes|- Westfall 48.3, 74.3", "nothing left to do first")
     db.searchAll = false; ns.Refresh(); equal(texts(), "", "it's optional"); db.searchAll = true
     wow.Click(glass); equal(texts(), before, "and gone when it shuts")

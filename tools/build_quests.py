@@ -22,7 +22,8 @@ REPO = "WoW-Forever-Addons/dondata"
 IDS = "https://wago.tools/db2/QuestV2/csv?product=wowf"
 LEAST = 4000  # fewer than this means a source changed shape
 # Where each fact sits in a DonData row, counted from 0.
-MAP, X, Y, FACTION, PREREQS, FLAGS, CLASSES, RACES, NEED, NAME = 0, 1, 2, 3, 5, 7, 8, 9, 10, 12
+MAP, X, Y, FACTION, LEVEL, PREREQS, FLAGS, CLASSES, RACES, NEED, NAME, DUNGEON = 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 14
+KINDS = {81: "Dungeon", 62: "Raid"}  # the game's quest types
 
 
 def fetch(url):
@@ -103,17 +104,27 @@ def chain(quests):
 def build(att, extra, ids):
     game = {int(row["ID"]) for row in csv.DictReader(io.StringIO(ids))}
     quests = table(att, "ATT_QUESTS")
-    for quest, row in table(extra, "EXTRA_QUESTS").items():
-        quests.setdefault(quest, row)
-    for row in quests.values():
-        row.extend([None] * (NAME + 1 - len(row)))
-    for name, column in (("PREREQS", PREREQS), ("RACES", RACES), ("CLASSES", CLASSES), ("FACTION", FACTION), ("NEED", NEED)):
+    more = table(extra, "EXTRA_QUESTS")
+    for row in [*quests.values(), *more.values()]:
+        row.extend([None] * (DUNGEON + 1 - len(row)))
+    for quest, row in more.items():
+        if quest in quests:
+            row = [mine if mine is not None else other for mine, other in zip(quests[quest], row)]
+        quests[quest] = row
+    for name, column in (("PREREQS", PREREQS), ("LEVELS", LEVEL), ("RACES", RACES), ("CLASSES", CLASSES), ("FACTION", FACTION), ("NEED", NEED)):
         for quest, fact in table(extra, "EXTRA_" + name).items():
             if quest in quests:
                 quests[quest][column] = fact or None
     for quest, place in table(extra, "EXTRA_STARTS").items():
         if quest in quests:
             quests[quest][MAP:Y + 1] = place
+    for quest, add in table(extra, "EXTRA_SERIES_PREREQS").items():
+        row = quests.get(quest)
+        if row and row[NEED] is None:
+            asked = row[PREREQS] or []
+            row[PREREQS] = asked + [first for first in add if first not in asked and first != quest]
+    dungeons = table(extra, "EXTRA_DUNGEONS") | table(att, "ATT_DUNGEONS")
+    kinds = table(extra, "DUNGEON_QUESTS")
     # q: the quest itself came from someone's page collection, so it stays out.
     gone = set(table(extra, "EXTRA_NOT_HERE"))
     gone |= {quest for quest, what in table(extra, "COLLECTION_FILLED").items() if "q" in what}
@@ -126,13 +137,16 @@ def build(att, extra, ids):
         place = [f"{row[MAP]}", f"{row[X]:g}", f"{row[Y]:g}"] if row[MAP] and row[X] and row[Y] else ["", "", ""]
         first, need = firsts[quest]
         listed = [" ".join(map(str, ids or [])) for ids in (row[CLASSES], row[RACES], first)]
-        lines.append("|".join([str(quest), *place, row[FACTION] or "", *listed, str(need or "") if first else "", name]))
+        # Its name, or just the kind when nothing says which one.
+        dungeon = dungeons[row[DUNGEON]][0] if row[DUNGEON] in dungeons else KINDS.get(kinds.get(quest), "")
+        lines.append("|".join([str(quest), *place, row[FACTION] or "", *listed, str(need or "") if first else "",
+                               str(row[LEVEL] or ""), dungeon, name]))
     return lines
 
 
 HEADER = """-- Built by tools/build_quests.py: don't edit it by hand.
 -- WoW Forever quests, one a line, only read when a search opens:
--- id|map|x|y|faction|classes|races|needs first|how many of those|title
+-- id|map|x|y|faction|classes|races|needs first|how many of those|from level|dungeon or raid|title
 --
 -- From DonData (https://github.com/{repo}), commit {commit},
 -- which draws on:
@@ -169,8 +183,9 @@ def main():
     was, now = set(row.findall(old)), set(lines)
     if not args.check:
         OUT.write_text(text, encoding="utf-8")
-    located = sum(line.split("|")[1] != "" for line in lines)
-    print(f"{len(lines)} quests, {located} with a start, {len(text) // 1024} KB; "
+    located, levelled, inside = (sum(line.split("|")[at] != "" for line in lines) for at in (1, 9, 10))
+    print(f"{len(lines)} quests, {located} with a start, {levelled} with a level, {inside} for dungeons and raids, "
+          f"{len(text) // 1024} KB; "
           f"{len(now - was)} lines new or changed, {len(was - now)} gone")
 
 
