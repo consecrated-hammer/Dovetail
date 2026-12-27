@@ -9,10 +9,16 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Free-standing furniture. No wall required.
 
-- Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Turn on Standalone window under Window in settings, or type `/dt standalone`.
-- Open Zygor and the list docks to it. Close Zygor and it goes back to its own spot. Turn off Dock when Zygor opens to keep them apart.
+- Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Choose it under Quest window in settings, or type `/dt standalone`.
+- Open Zygor and the list docks to it. Close Zygor and it goes back to its own spot. Choose Always its own window to keep them apart.
 - It starts where Blizzard's list was. Drag the header to move it, drag the corner to resize it, and lock it once it's straight.
-- In places set to Hide window, your own window steps aside too, and returns when you leave.
+- In places set to Hide list and Zygor, your own window steps aside too, and returns when you leave.
+- Settings have had a tidy. Everything that belongs together sits together, one Quest window choice replaces three switches, and your settings are all kept.
+- The header's right-click menu can sort the list and choose its window, using the same names as settings.
+- The Nearest filter goes back to the order you had before, when you turn it off.
+- With the quest list turned off, Zygor's window stays put wherever you go.
+- A place that hides Zygor now hides the quest list even if it's set to stay when Zygor closes.
+- Blizzard's quest list comes back when yours is hidden for being empty.
 
 ## [1.1.0] - 2026-12-24
 

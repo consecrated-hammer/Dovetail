@@ -294,10 +294,10 @@ local objectives = ns.Quests.list[1].objectives
 objectives[#objectives + 1] = { text = "5:00", timer = 300, state = "alert" }
 S:Layout(ns.Quests.list); assert(texts():find("5:00", 1, true), "a clock stays"); assert(not texts():find("Ready", 1, true), "without the rest")
 more("Collapse objectives").func(); equal(texts(), open, "back to normal")
-equal(more("Only quests in this zone"), nil, "a filter that fits isn't repeated")
+equal(more("Only this zone"), nil, "a filter that fits isn't repeated")
 local wide = S.width
 S.width = 60; S:PaintBar(); equal(chips[2].shown, false, "a narrow window pushes filters off")
-equal(more("Only quests in this zone").checked, false, "into the menu")
+equal(more("Only this zone").checked, false, "into the menu")
 S.width = wide; S:PaintBar(); equal(chips[2].shown, true, "until there's room")
 
 local tall = panel.height
@@ -756,6 +756,47 @@ SlashCmdList.DOVETAIL("toggle")
 ZGV.Frame = nil; tick()
 equal(QuestObjectiveTracker.alpha, 1, "no Zygor window, no interference")
 
+-- How the settings get along
+do
+    ZGV.initialized, ZGV.ToggleFrame = true, function(self) self.Frame:SetShown(not self.Frame:IsShown()) end
+    ZGV.Frame = zygorFrame(); kind = "none"; tick(); tick()
+    ns.db.enabled, ns.db.inRaid, kind = false, "hide", "raid"; tick(); tick()
+    equal(ZGV.Frame:IsShown(), true, "turned off, it leaves Zygor alone")
+    ns.db.enabled = true; tick(); tick(); equal(ZGV.Frame:IsShown(), false, "on, a place hides it")
+    ns.db.enabled = false; tick(); tick(); equal(ZGV.Frame:IsShown(), true, "and turning it off gives it back")
+    ns.db.enabled, kind = true, "none"; tick(); tick()
+    ns.db.zygorHidden, kind = "stay", "raid"; tick(); tick()
+    equal(panel.shown, false, "a place hides a list that outlives Zygor"); equal(QuestObjectiveTracker.alpha, 0, "and Blizzard's")
+    ns.db.blizzardInstead = true; tick(); equal(QuestObjectiveTracker.alpha, 1, "or brings that back")
+    ns.db.blizzardInstead, ns.db.zygorHidden, ns.db.inRaid, kind = false, "hide", "open", "none"; tick(); tick()
+    equal(panel.shown, true, "back outside"); equal(QuestObjectiveTracker.alpha, 0, "in Blizzard's place")
+
+    local build = ns.Quests.Build
+    ns.Quests.Build = function(self) self.total, self.done, self.count = 0, 0, 0; return {} end
+    ns.Refresh(); tick()
+    equal(panel.shown, false, "nothing to list"); equal(QuestObjectiveTracker.alpha, 1, "so Blizzard's list is back")
+    ns.Quests.Build = build; ns.Refresh(); tick()
+    equal(panel.shown, true, "until there is"); equal(QuestObjectiveTracker.alpha, 0, "and it makes way again")
+
+    -- The header's menu
+    local Menu, old, opened, sort = ns.HammerCore.Menu, ns.HammerCore.Menu.Open, nil, ns.db.sort
+    Menu.Open = function(_, items) opened = items end
+    local function item(text)
+        for _, entry in ipairs(opened) do if entry.text == text and not entry.title then return entry end end
+    end
+    local function pick(text) assert(item(text), "the menu has " .. text).func() end
+    S:HeaderMenu(); equal(item("Lock position"), nil, "docked, there's nothing to lock")
+    pick("Sort by..."); pick("Name"); equal(ns.db.sort, "name", "it sorts")
+    chips[5].scripts.OnClick(chips[5]); equal(ns.db.sort, "distance", "nearest takes over")
+    chips[5].scripts.OnClick(chips[5]); equal(ns.db.sort, "name", "and hands back")
+    S:HeaderMenu(); pick("Quest window..."); pick("Always its own window"); equal(ns.WindowMode(), "own", "it picks the window")
+    S:HeaderMenu(); pick("Lock position"); equal(ns.db.locked, true, "which can be locked"); ns.db.locked = false
+    ns.db.filterBar = false; S:HeaderMenu(); pick("More filters...")
+    assert(item("Only guide quests") and item("Hide low-level quests"), "every filter is there without the bar")
+    ns.db.filterBar, Menu.Open, ns.db.sort, ns.db.sortBefore, ns.db.dockOpen = true, old, sort, nil, true
+    ns.SetWindowMode("zygor"); tick()
+end
+
 -- Standalone: its own window, with no Zygor at all
 do
     local zgv, get = ZGV, GetCursorPosition
@@ -857,36 +898,42 @@ end
 SlashCmdList.DOVETAIL("")
 equal(ns.HammerCore.Settings:IsShown(), true, "the bare command opens settings")
 local Settings = ns.HammerCore.Settings
-for _, page in ipairs({ "Window", "Quests", "Visibility" }) do Settings:Select(page) end
+for _, page in ipairs({ "Quests", "Window", "Visibility" }) do Settings:Select(page) end
 do
     local names = {}
     for index = 1, 3 do names[index] = Settings:Ordered()[index].name end
-    equal(table.concat(names, ", "), "Quests, Window, Visibility", "pages in order")
+    equal(table.concat(names, ", "), "Window, Quests, Visibility", "pages in order")
 end
 local _, problem = next(ns.HammerCore.Settings.errors)
 equal(problem, nil, "every settings page builds")
 local function setting(page, tab, label) return assert(Settings.pages[page].bodies[tab].hcRows[label], label) end
 ns.db.maxHeight = 447; Settings:Select("Window")
-equal(setting("Window", "Window", "Height").hcValueBox:GetText(), "447", "a height fits its box")
-local with = setting("Visibility", "Visibility", "Hide with Zygor").hcCheckbox
-ns.db.zygorHidden = "hide"; Settings:Select("Visibility"); equal(with:GetChecked(), true, "hides with Zygor")
-with.scripts.OnClick(with); equal(ns.db.zygorHidden, "stay", "off keeps the list")
-with.scripts.OnClick(with); equal(ns.db.zygorHidden, "hide", "on hides it")
+equal(setting("Window", "Window", "Tallest height").hcValueBox:GetText(), "447", "a height fits its box")
+-- One choice for three settings, and each is read back as it was saved
+assert(setting("Window", "Window", "Quest window"), "one window choice")
+ns.db.dockOpen, ns.db.zygorHidden = false, "stay"
+for _, case in ipairs({ { "zygor", false, false, "hide" }, { "closed", true, true, "hide" }, { "stay", false, true, "stay" }, { "own", true, false, "stay" } }) do
+    ns.SetWindowMode(case[1])
+    equal(ns.WindowMode(), case[1], "the window choice sticks")
+    equal(ns.db.standalone, case[2], case[1] .. " standalone"); equal(ns.db.dockOpen, case[3], case[1] .. " docking")
+    equal(ns.db.zygorHidden, case[4], case[1] .. " closing")
+end
+ns.db.dockOpen = true; ns.SetWindowMode("zygor")
 equal(Settings.pages.Visibility.bodies.Visibility.hcRows["Mythic+"] ~= nil, ns.TASKS, "Mythic+ is offered on Retail only")
 assert(setting("Visibility", "Visibility", "Raids"), "raids on both")
 for _, on in ipairs({ true, false }) do
     ns.db.standalone = on; Settings:Select("Window")
-    equal(setting("Window", "Window", "Width").hcSlider.enabled, on, "width is for its own window")
+    equal(setting("Window", "Window", "Own width").hcSlider.enabled, on, "width is for its own window")
     equal(setting("Window", "Window", "Lock position").hcCheckbox.enabled, on, "so is the lock")
-    equal(setting("Window", "Window", "Gap").hcSlider.enabled, true, "the gap matters while it can dock")
+    equal(setting("Window", "Window", "Dock gap").hcSlider.enabled, true, "the gap matters while it can dock")
     ns.db.dockOpen = false; Settings:Select("Window")
-    equal(setting("Window", "Window", "Gap").hcSlider.enabled, not on, "and not once it can't")
+    equal(setting("Window", "Window", "Dock gap").hcSlider.enabled, not on, "and not once it can't")
     ns.db.dockOpen = true
 end
 for _, case in ipairs({ { "groupByZone", "Quests", "List", "Current zone first", "hcCheckbox" },
     { "attention", "Quests", "List", "Only needs attention", "hcCheckbox" },
     { "icons", "Quests", "Display", "Icon size", "hcSlider" },
-    { "items", "Quests", "Clicks and items", "Item size", "hcSlider" } }) do
+    { "items", "Quests", "Controls", "Item size", "hcSlider" } }) do
     local key, page, tab, label, control = unpack(case)
     for _, on in ipairs({ false, true }) do
         ns.db[key] = on; Settings:Select(page, tab)

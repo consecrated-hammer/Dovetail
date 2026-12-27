@@ -65,15 +65,22 @@ local function flag(key)
 end
 
 local FILTERS = {
-    { text = "Tracked", hint = "Only tracked quests",
+    { text = "Tracked", hint = "Only tracked quests", label = "Tracked quests",
         get = function() return ns.db.show == "tracked" end,
         flip = function() ns.db.show = ns.db.show == "tracked" and "all" or "tracked" end },
-    { text = "Zone", hint = "Only quests in this zone", key = "zoneOnly" },
-    { text = "Guide", hint = "Only quests in Zygor's current step", key = "guideOnly", zygor = true },
-    { text = "No grey", hint = "Hide low-level quests", key = "hideLow" },
-    { text = "Nearest", hint = "Nearest quests first", right = true,
+    { text = "Zone", hint = "Only quests in this zone", label = "Only this zone", key = "zoneOnly" },
+    { text = "Guide", hint = "Only quests in Zygor's current step", label = "Only guide quests", key = "guideOnly", zygor = true },
+    { text = "No grey", hint = "Hide low-level quests", label = "Hide low-level quests", key = "hideLow" },
+    { text = "Nearest", hint = "Nearest quests first", label = "Nearest first", right = true,
         get = function() return ns.db.sort == "distance" end,
-        flip = function() ns.db.sort = ns.db.sort == "distance" and "tracked" or "distance" end },
+        -- Off goes back to the order it was in before.
+        flip = function()
+            if ns.db.sort == "distance" then
+                ns.db.sort = ns.db.sortBefore or "tracked"
+            else
+                ns.db.sort, ns.db.sortBefore = "distance", ns.db.sort
+            end
+        end },
 }
 for _, filter in ipairs(FILTERS) do
     if filter.key then filter.get, filter.flip = flag(filter.key) end
@@ -88,7 +95,7 @@ local KINDS = {
 }
 
 -- Everything the bar has no room for: a switch for each kind of quest, and the
--- filters a narrow window pushed off the end.
+-- filters a narrow window pushed off the end, or all of them without the bar.
 local function moreItems()
     local items = { { text = "Show", title = true } }
     for _, kind in ipairs(KINDS) do
@@ -102,9 +109,9 @@ local function moreItems()
     items[#items + 1] = { text = "Only needs attention", checked = ns.db.attention and get(), disabled = not ns.db.attention,
         func = function() flip(); ns.Refresh() end }
     for _, chip in ipairs(Dock.panel.bar.chips) do
-        if ns.db.filterBar and chip.pushed then
-            local filter = chip.filter
-            items[#items + 1] = { text = filter.hint, checked = filter.get(), func = function() filter.flip(); ns.Refresh() end }
+        local filter = chip.filter
+        if (chip.pushed or not ns.db.filterBar) and not (filter.zygor and not ns.Zygor()) then
+            items[#items + 1] = { text = filter.label, checked = filter.get(), func = function() filter.flip(); ns.Refresh() end }
         end
     end
     items[#items + 1] = { separator = true }
@@ -1046,7 +1053,7 @@ function Dock:AutoHide()
     if type(ns.db.zygorHid) ~= "table" then ns.db.zygorHid = {} end
     local hid, keys = ns.db.zygorHid, zgv.db and zgv.db.keys
     local profile = keys and keys.profile or "?"
-    local place = self:Place()
+    local place = ns.db.enabled and self:Place()
     if not place or ns.db[place] ~= "hide" then place = nil end
     if place ~= self.hiding then self.hiding, self.opened = place, nil end
     local shown = frame:IsShown()
@@ -1184,7 +1191,12 @@ function Dock:Render()
     local panel = self.panel
     local total = ns.Quests.total
     -- A filter that hides everything keeps the header, so it can be undone.
-    if total == 0 and ns.db.hideEmpty then
+    local empty = total == 0 and ns.db.hideEmpty
+    if empty ~= self.empty then
+        self.empty = empty
+        self:Replace()
+    end
+    if empty then
         panel:Hide()
         self:Clear()
         return
@@ -1241,12 +1253,19 @@ end
 
 -- Runs a few times a second. Zygor rebuilds its window on a skin change and
 -- resizes it with every step, so watching is sturdier than hooking it.
+-- Blizzard's quests make way for a list that's up, not one with nothing in it.
+-- A place that hides the window is for a clear screen, so they stay away there.
+function Dock:Replace()
+    ns.Others:Update(self.active and not self.empty
+        or not self.active and ns.db.enabled and not ns.db.blizzardInstead and self:AutoHidden())
+end
+
 function Dock:Check(force)
     self:AutoHide()
     local _, frame = ns.Zygor()
     local shown = frame and frame:IsVisible() and true or false
     local alone = ns.Alone()
-    local up = frame and (shown or ns.db.zygorHidden == "stay")
+    local up = frame and (shown or ns.db.zygorHidden == "stay" and not self:AutoHidden())
     if alone then up = not self:AutoHidden() end
     local active = ns.db.enabled and up and true or false
     if not self.panel and (alone or frame) then build(alone and UIParent or frame) end
@@ -1258,8 +1277,7 @@ function Dock:Check(force)
         if not active and self.panel then self.panel:Hide(); self:Clear() end
     end
     self:CheckLog()
-    -- Hiding the window is for a clear screen, so Blizzard's quests stay away too.
-    ns.Others:Update(active or ns.db.enabled and not ns.db.blizzardInstead and self:AutoHidden())
+    self:Replace()
     if not active then
         -- Buttons that couldn't be hidden during a fight.
         if ns.Items.pending and self.panel and not InCombatLockdown() then self:Clear() end
@@ -1309,29 +1327,40 @@ function Dock:Fold(key)
     ns.Refresh()
 end
 
+-- A menu of one setting's choices.
+local function choices(title, values, labels, current, pick)
+    return function()
+        local items = { { text = title, title = true } }
+        for index, value in ipairs(values) do
+            items[#items + 1] = { text = labels[index], checked = current() == value, func = function() pick(value) end }
+        end
+        HC.Menu:Open(items, nil, 230)
+    end
+end
+
+-- Named as they are in settings.
 function Dock:HeaderMenu()
-    local function show(value) return function() ns.db.show = value; ns.Refresh() end end
+    local function put(key, value) return function() ns.db[key] = value; ns.Refresh() end end
+    local function switch(text, key) return { text = text, checked = ns.db[key], func = put(key, not ns.db[key]) } end
     local items = {
         { text = "Quests", title = true },
-        { text = "Tracked quests", checked = ns.db.show == "tracked", func = show("tracked") },
-        { text = "All quests", checked = ns.db.show == "all", func = show("all") },
-        { text = "Only this zone", checked = ns.db.zoneOnly,
-            func = function() ns.db.zoneOnly = not ns.db.zoneOnly; ns.Refresh() end },
-        { text = "More filters", func = function() HC.Menu:Open(moreItems()) end },
-        { text = "Blizzard's list too", checked = not ns.db.hideBlizzard,
-            func = function() ns.db.hideBlizzard = not ns.db.hideBlizzard; ns.Refresh() end },
+        { text = "All quests", checked = ns.db.show == "all", func = put("show", "all") },
+        { text = "Tracked quests", checked = ns.db.show == "tracked", func = put("show", "tracked") },
+        switch("Only this zone", "zoneOnly"),
+        { text = "More filters...", func = function() HC.Menu:Open(moreItems()) end },
+        { text = "Sort by...", func = choices("Sort by", ns.SORTS, ns.SORT_LABELS, function() return ns.db.sort end,
+            function(value) put("sort", value)() end) },
         { separator = true },
-        { text = "Standalone window", checked = ns.db.standalone, func = function() ns.SetStandalone(not ns.db.standalone) end },
+        { text = "Quest window...", func = choices("Quest window", ns.WINDOW_MODES, ns.WINDOW_LABELS, ns.WindowMode, ns.SetWindowMode) },
     }
     if ns.db.standalone then
-        items[#items + 1] = { text = "Dock when Zygor opens", checked = ns.db.dockOpen,
-            func = function() ns.db.dockOpen = not ns.db.dockOpen; ns.Refresh() end }
-        items[#items + 1] = { text = "Lock position", checked = ns.db.locked, func = function() ns.db.locked = not ns.db.locked end }
-        items[#items + 1] = { text = "Reset position", func = function() ns.db.spot = nil; ns.Refresh() end }
+        items[#items + 1] = switch("Lock position", "locked")
+        items[#items + 1] = { text = "Reset position", func = ns.ResetSpot }
     end
+    items[#items + 1] = switch("Hide Blizzard's quest list", "hideBlizzard")
     items[#items + 1] = { separator = true }
     items[#items + 1] = { text = "Settings", func = function() HC.Settings:Show() end }
-    HC.Menu:Open(items)
+    HC.Menu:Open(items, nil, 200)
 end
 
 function Dock:QuestMenu(quest)

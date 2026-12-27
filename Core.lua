@@ -35,7 +35,7 @@ ns.DEFAULTS = {
     inDelve = "open",
     inBattleground = "open",
     inArena = "open",
-    blizzardInstead = false,  -- Blizzard's quests come back while a place hides Zygor
+    blizzardInstead = false,  -- Blizzard's quests come back while a place hides this list
     maxQuests = 0,            -- 0 shows every quest
     groupByZone = true,
     currentZoneFirst = true,
@@ -73,7 +73,8 @@ ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
     { version = "1.2.0", date = "2026-12-27", items = {
-        { title = "Standalone window", text = "Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Turn it on under Window in settings, or type /dt standalone, then drag the header to move it. It docks whenever Zygor opens." },
+        { title = "Standalone window", text = "Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Choose it under Quest window in settings, or type /dt standalone, then drag the header to move it. It can dock whenever Zygor opens." },
+        { title = "Tidier settings", text = "Settings that belong together now sit together, and Quest window is one choice instead of three switches. Yours are all kept." },
     } },
     { version = "1.1.0", date = "2026-12-24", items = {
         { title = "Hide Zygor by place", text = "Dungeons, raids and battlegrounds can each collapse the quest list or hide Zygor's window, and it comes back when you leave. Retail also has Mythic, Mythic+, delves and arenas." },
@@ -170,6 +171,30 @@ function ns.SetStandalone(on)
     ns.Refresh()
     if on and ns.ready then ns.Setup:Ask() end
 end
+
+function ns.ResetSpot()
+    ns.db.spot = nil
+    ns.Refresh()
+end
+
+-- Three settings shown as the one choice they add up to. Only the ones a
+-- choice is about change, so the others are as they were on switching back.
+ns.WINDOW_MODES = { "zygor", "stay", "closed", "own" }
+ns.WINDOW_LABELS = { "Docked to Zygor", "Docked, stays when Zygor closes", "Own window when Zygor closes", "Always its own window" }
+
+function ns.WindowMode()
+    if ns.db.standalone then return ns.db.dockOpen and "closed" or "own" end
+    return ns.db.zygorHidden == "stay" and "stay" or "zygor"
+end
+
+function ns.SetWindowMode(mode)
+    local alone = mode == "closed" or mode == "own"
+    if alone then ns.db.dockOpen = mode == "closed" else ns.db.zygorHidden = mode == "stay" and "stay" or "hide" end
+    ns.SetStandalone(alone)
+end
+
+ns.SORTS = { "tracked", "level", "name", "distance" }
+ns.SORT_LABELS = { "Tracked order", "Level", "Name", "Nearest" }
 
 function ns.Refresh()
     if ns.Dock and ns.ready then ns.Dock:Check(true) end

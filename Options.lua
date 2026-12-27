@@ -21,16 +21,16 @@ local function questLimit(value)
     return value == 0 and "All" or tostring(value)
 end
 
--- Greys a setting out while the one it relies on is off, or on if off is
--- given. The key can be a function instead. Its hint still shows.
-local function needs(panel, key, row, button, off)
+-- Greys a setting out while the one it relies on is off. The key can be a
+-- function instead. Its hint still shows.
+local function needs(panel, key, row, button)
     local switch, title = rawget(row, "hcCheckbox"), rawget(row, "Title")
     local controls = { switch or rawget(row, "hcSlider") or button, rawget(row, "hcValueBox") }
     if controls[1].SetMotionScriptsWhileDisabled then controls[1]:SetMotionScriptsWhileDisabled(true) end
     local function apply()
         local value
         if type(key) == "function" then value = key() else value = ns.db[key] end
-        local on = (value and true or false) ~= (off or false)
+        local on = value and true or false
         if title then title:SetAlpha(on and 1 or 0.4) end
         for _, control in ipairs(controls) do
             control:SetEnabled(on)
@@ -50,21 +50,54 @@ local function reset(panel, y, name, keys)
     return nextY
 end
 
+HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits, and its size." }, function(panel, y)
+    local row, button
+    local function docks() return ns.WindowMode() ~= "own" end
+    _, y = UI.Header(panel, "Placement", y)
+    y = UI.Columns(panel, 1, y)
+    -- One choice kept in three settings: standalone, dockOpen and zygorHidden.
+    _, y = UI.Dropdown(panel, "Quest window", "On Zygor's window, or in one of its own.", y,
+        ns.WINDOW_MODES, ns.WINDOW_LABELS, ns.WindowMode, ns.SetWindowMode, nil, nil, 250)
+    y = UI.Columns(panel, 2, y)
+    y, row, button = choice(panel, y, "Dock position", "Auto swaps sides when there's no room.", "side",
+        { "auto", "below", "above" }, { "Auto", "Below", "Above" })
+    needs(panel, docks, row, button)
+    y, row = slider(panel, y, "Dock gap", "Space between the two windows.", "gap", 0, 20, 1)
+    needs(panel, docks, row)
+    y, row = slider(panel, y, "Own width", "Of its own window. Docked, it matches Zygor.", "width", ns.MIN_WIDTH, ns.MAX_WIDTH, 10)
+    needs(panel, "standalone", row)
+    y, row = check(panel, y, "Lock position", "Off lets you drag its own window by the header.", "locked")
+    needs(panel, "standalone", row)
+    button, y = UI.ActionButton(panel, y, "Reset position", ns.ResetSpot, "Back to where Blizzard's list was.")
+    local function movable() UI.SetEnabled(button, ns.db.standalone) end
+    UI.OnRefresh(panel, movable)
+    movable()
+    _, y = UI.Header(panel, "Size", y)
+    y = slider(panel, y, "Tallest height", "Longer lists scroll.", "maxHeight", ns.MIN_HEIGHT, ns.MAX_HEIGHT, 10)
+    y = check(panel, y, "Fit to quests", "Grows and shrinks, up to the tallest height.", "fitHeight")
+    y = check(panel, y, "Drag to resize", "Drag the outer edge, or the corner for width too.", "dragHeight")
+    _, y = UI.Header(panel, "Header", y)
+    y = check(panel, y, "Filter bar", "Quick filters under the header.", "filterBar")
+    y = check(panel, y, "Ready count", "Quests to hand in, before the total.", "readyCount")
+    y = check(panel, y, "Quest log button", "Beside the gear. Not in combat.", "logButton")
+    return reset(panel, y, "window", { "standalone", "dockOpen", "zygorHidden", "side", "gap", "width", "locked", "maxHeight", "fitHeight",
+        "dragHeight", "filterBar", "readyCount", "logButton" })
+end)
+
 -- When things show, on HammerCore's own Visibility page.
 HC.spec.visibility = function(panel, y)
     local row
     local function place(label, hint, key)
-        y = choice(panel, y, label, hint, key, { "open", "collapse", "hide" }, { "Leave open", "Collapse list", "Hide window" })
+        y = choice(panel, y, label, hint, key, { "open", "collapse", "hide" }, { "Normal", "Collapse list", "Hide list and Zygor" })
     end
     _, y = UI.Header(panel, "Quest list", y)
-    y = check(panel, y, "Show quest list", "On Zygor's window, or its own.", "enabled")
-    y = check(panel, y, "Hide Blizzard's quest list", "Only while this one shows.", "hideBlizzard")
-    row, y = UI.Check(panel, "Hide with Zygor", "Off keeps the list up when Zygor's window closes.", y,
-        function() return ns.db.zygorHidden == "hide" end,
-        function(on) ns.db.zygorHidden = on and "hide" or "stay"; ns.Refresh() end)
-    needs(panel, "standalone", row, nil, true)
+    y = check(panel, y, "Show quest list", "Off turns Dovetail's list off everywhere.", "enabled")
     y = check(panel, y, "Hide when empty", "No quests, no window.", "hideEmpty")
     y = check(panel, y, "Collapse in combat", "Opens again afterwards.", "foldCombat")
+    _, y = UI.Header(panel, "Blizzard's list", y)
+    y = check(panel, y, "Hide Blizzard's quest list", "Only while this one shows.", "hideBlizzard")
+    y, row = check(panel, y, "Show in hidden places", "Brings Blizzard's back where a place hides this one.", "blizzardInstead")
+    needs(panel, "hideBlizzard", row)
     _, y = UI.Header(panel, "By place", y)
     place("Dungeons", "Until you leave.", "inDungeon")
     if ns.TASKS then
@@ -75,93 +108,90 @@ HC.spec.visibility = function(panel, y)
     if ns.TASKS then place("Delves and scenarios", "Until you leave.", "inDelve") end
     place("Battlegrounds", "Until you leave.", "inBattleground")
     if ns.TASKS then place("Arenas", "Until you leave.", "inArena") end
-    y = check(panel, y, "Blizzard's list instead", "Where the window is hidden.", "blizzardInstead")
-    return reset(panel, y, "visibility", { "enabled", "hideBlizzard", "zygorHidden", "hideEmpty", "foldCombat", "inDungeon", "inMythic",
-        "inKeystone", "inRaid", "inDelve", "inBattleground", "inArena", "blizzardInstead" })
+    return reset(panel, y, "visibility", { "enabled", "hideEmpty", "foldCombat", "hideBlizzard", "blizzardInstead", "inDungeon", "inMythic",
+        "inKeystone", "inRaid", "inDelve", "inBattleground", "inArena" })
 end
 
 local function listTab(panel, y)
     local row
-    _, y = UI.Header(panel, "Filters", y)
-    _, y = UI.Check(panel, "Only tracked quests", "Off shows the whole log.", y,
-        function() return ns.db.show == "tracked" end,
-        function(on) ns.db.show = on and "tracked" or "all"; ns.Refresh() end)
+    _, y = UI.Header(panel, "Show", y)
+    y = choice(panel, y, "Quests", "Your whole log, or only what you track.", "show", { "all", "tracked" }, { "All quests", "Tracked quests" })
     y = check(panel, y, "Only this zone", "Pinned, focused, guide and world quests stay.", "zoneOnly")
-    y = check(panel, y, "Only guide quests", "Quests in Zygor's current step.", "guideOnly")
-    y = check(panel, y, "Hide low-level quests", "The grey ones.", "hideLow")
-    y, row = check(panel, y, "Only needs attention", "Needs that kind of quest shown.", "attentionOnly")
-    needs(panel, "attention", row)
-    _, y = UI.Slider(panel, "Quests shown", "The most to list at once.", y, 0, 35, 1,
+    y = check(panel, y, "Only guide quests", "Zygor's current step. Pinned, focused and world quests stay.", "guideOnly")
+    y = check(panel, y, "Hide low-level quests", "The grey ones. Pinned, focused and guide quests stay.", "hideLow")
+    _, y = UI.Slider(panel, "Quest limit", "Urgent, focused and world quests can go over it.", y, 0, 35, 1,
         get("maxQuests"), set("maxQuests"), questLimit)
-    y = check(panel, y, "Filter bar", "Quick filters under the list's header.", "filterBar")
-    _, y = UI.Header(panel, "Kinds of quest", y)
+    _, y = UI.Header(panel, "Needs attention", y)
     y = check(panel, y, "Needs attention", "Timers, pop-ups and quest-starting items.", "attention")
-    y = check(panel, y, "Daily quests", "Pinned, focused and guide quests stay.", "dailies")
-    y = check(panel, y, "Weekly quests", "Pinned, focused and guide quests stay.", "weeklies")
+    y, row = check(panel, y, "Only needs attention", "Everything else stays off the list.", "attentionOnly")
+    needs(panel, "attention", row)
+    _, y = UI.Header(panel, "Types", y)
+    y = check(panel, y, "Daily quests", "Off keeps pinned, focused and guide quests.", "dailies")
+    y = check(panel, y, "Weekly quests", "Off keeps pinned, focused and guide quests.", "weeklies")
     if ns.TASKS then
         y = check(panel, y, "World quests", "Nearby ones, and any you track.", "worldQuests")
-        local button
-        y, row, button = choice(panel, y, "Time left", "On world quests.", "worldTime",
-            { "soon", "always", "never" }, { "Last 15 minutes", "Always", "Never" })
-        needs(panel, "worldQuests", row, button)
         y = check(panel, y, "Bonus objectives", "Nearby ones. Scenarios keep Blizzard's list.", "bonusObjectives")
     end
     _, y = UI.Header(panel, "Order", y)
-    y = choice(panel, y, "Sort by", "Order inside each group.", "sort",
-        { "tracked", "level", "name", "distance" }, { "Tracked order", "Level", "Name", "Nearest" })
-    y = check(panel, y, "Guide quests first", "Quests in Zygor's current step.", "guideFirst")
+    y = choice(panel, y, "Sort by", "Order inside each group.", "sort", ns.SORTS, ns.SORT_LABELS)
     y = check(panel, y, "Group by zone", "Zone headings that collapse.", "groupByZone")
     y, row = check(panel, y, "Current zone first", "Needs Group by zone.", "currentZoneFirst")
     needs(panel, "groupByZone", row)
-    return reset(panel, y, "list", { "show", "zoneOnly", "guideOnly", "hideLow", "attentionOnly", "dailies", "weeklies", "maxQuests", "filterBar", "sort",
-        "guideFirst", "groupByZone", "currentZoneFirst", "attention", "worldQuests", "worldTime", "bonusObjectives" })
+    y = check(panel, y, "Guide quests first", "After urgent, pinned and world quests.", "guideFirst")
+    return reset(panel, y, "list", { "show", "zoneOnly", "guideOnly", "hideLow", "maxQuests", "attention", "attentionOnly", "dailies", "weeklies",
+        "worldQuests", "bonusObjectives", "sort", "groupByZone", "currentZoneFirst", "guideFirst" })
 end
 
 local function displayTab(panel, y)
-    local row
-    _, y = UI.Header(panel, "Text", y)
-    y = choice(panel, y, "Text size", "Zygor's size, or your own.", "textSize",
+    local row, button
+    _, y = UI.Header(panel, "Titles", y)
+    y = choice(panel, y, "Text size", "Auto matches Zygor's.", "textSize",
         { 0, 8, 9, 10, 11, 12, 13, 14, 15, 16 },
-        { "Match Zygor", "8", "9", "10", "11", "12", "13", "14", "15", "16" })
+        { "Auto", "8", "9", "10", "11", "12", "13", "14", "15", "16" })
     y = check(panel, y, "Quest level", "Level before the title.", "showLevel")
     y = check(panel, y, "Difficulty colours", "Colour titles by difficulty.", "difficultyColour")
-    y = check(panel, y, "Progress colours", "Colour objectives by progress.", "progressColour")
+    y = check(panel, y, "Highlight guide quests", "Tint quests in Zygor's current step.", "guideMark")
+    _, y = UI.Header(panel, "Objectives", y)
     y = check(panel, y, "Collapse objectives", "Titles only. The arrow opens one quest.", "collapseObjectives")
     y = check(panel, y, "Hide finished objectives", "Within unfinished quests.", "hideFinished")
-    y = check(panel, y, "Ready count", "Quests to hand in, before the total.", "readyCount")
-    y = check(panel, y, "Quest log button", "Beside the gear. Not in combat.", "logButton")
-    _, y = UI.Header(panel, "Markers", y)
+    y = check(panel, y, "Progress colours", "Colour objectives by progress.", "progressColour")
+    if ns.TASKS then
+        y, row, button = choice(panel, y, "World quest timer", "Time left. Needs World quests.", "worldTime",
+            { "soon", "always", "never" }, { "Last 15 minutes", "Always", "Never" })
+        needs(panel, "worldQuests", row, button)
+    end
+    _, y = UI.Header(panel, "Icons", y)
     y = check(panel, y, "Quest icons", "Click one to focus its quest.", "icons")
     y, row = slider(panel, y, "Icon size", "20 matches Blizzard's list. Needs Quest icons.", "iconSize", 12, 32, 1)
     needs(panel, "icons", row)
-    y = check(panel, y, "Highlight guide quests", "Tint quests in Zygor's current step.", "guideMark")
-    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "progressColour", "collapseObjectives", "hideFinished",
-        "readyCount", "logButton", "icons", "iconSize", "guideMark" })
+    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "guideMark", "collapseObjectives", "hideFinished",
+        "progressColour", "worldTime", "icons", "iconSize" })
 end
 
-local function mouseTab(panel, y)
+local function controlsTab(panel, y)
     local row, button
-    _, y = UI.Header(panel, "Clicks", y)
+    _, y = UI.Header(panel, "Mouse", y)
     y = choice(panel, y, "Left-click", "What clicking a quest does.", "leftClick",
         { "focus", "log", "fold" }, { "Focus", "Open quest log", "Collapse" })
     y = choice(panel, y, "Right-click", "Shift-right-click does the other.", "rightClick",
         { "log", "menu" }, { "Open quest log", "Quest menu" })
-    y = choice(panel, y, "Hide a quest", "Only quests that need attention. Unhide them in the Hidden tab.", "hideClick",
-        { "ctrl", "alt", "off" }, { "Ctrl-click", "Alt-click", "Off" })
     y = check(panel, y, "Tooltips", "Details on hover.", "tooltips")
     _, y = UI.Header(panel, "Quest items", y)
     y = check(panel, y, "Item buttons", "Usable quest items beside the list.", "items")
-    y, row, button = choice(panel, y, "Side", "Which side of the list they sit on. Needs Item buttons.", "itemSide",
+    y, row, button = choice(panel, y, "Item side", "Which side of the list they sit on. Needs Item buttons.", "itemSide",
         { "auto", "left", "right" }, { "Auto", "Left", "Right" })
     needs(panel, "items", row, button)
     y, row = slider(panel, y, "Item size", "Needs Item buttons.", "itemSize", 16, 48, 1)
     needs(panel, "items", row)
-    return reset(panel, y, "clicks and items", { "leftClick", "rightClick", "hideClick", "tooltips", "items", "itemSide", "itemSize" })
+    return reset(panel, y, "controls", { "leftClick", "rightClick", "tooltips", "items", "itemSide", "itemSize" })
 end
 
 -- Hidden quests, each with a button to bring it back.
 local function hiddenTab(panel, y)
     local rows, height = {}, UI.CELL_H
+    _, y = UI.Header(panel, "Shortcut", y)
+    y = choice(panel, y, "Hide a quest", "Only quests that need attention.", "hideClick",
+        { "ctrl", "alt", "off" }, { "Ctrl-click", "Alt-click", "Off" })
     _, y = UI.Header(panel, "Hidden on this character", y)
     local empty = UI.Text(panel, "", y)
     local all = UI.ActionButton(panel, y, "Unhide all", function() ns.Quests:Unhide() end)
@@ -210,29 +240,6 @@ end
 HC.Settings:NewPage({ name = "Quests", description = "What the list shows and how it looks.", tabs = {
     { name = "List", build = listTab },
     { name = "Display", build = displayTab },
-    { name = "Clicks and items", build = mouseTab },
+    { name = "Controls", build = controlsTab },
     { name = "Hidden", build = hiddenTab },
 } })
-
-HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits, and its size." }, function(panel, y)
-    local row, button
-    _, y = UI.Header(panel, "Standalone", y)
-    _, y = UI.Check(panel, "Standalone window", "Its own window, with or without Zygor.", y, get("standalone"), ns.SetStandalone)
-    y, row = check(panel, y, "Dock when Zygor opens", "Back to its own window when Zygor closes.", "dockOpen")
-    needs(panel, "standalone", row)
-    local function docks() return not ns.db.standalone or ns.db.dockOpen end
-    y, row = slider(panel, y, "Width", "In pixels. Needs Standalone window.", "width", ns.MIN_WIDTH, ns.MAX_WIDTH, 10)
-    needs(panel, "standalone", row)
-    y, row = check(panel, y, "Lock position", "Off lets you drag it by the header.", "locked")
-    needs(panel, "standalone", row)
-    _, y = UI.Header(panel, "Position and size", y)
-    y, row, button = choice(panel, y, "Position", "Auto swaps sides when there's no room.", "side",
-        { "auto", "below", "above" }, { "Auto", "Below", "Above" })
-    needs(panel, docks, row, button)
-    y, row = slider(panel, y, "Gap", "Space between the two windows.", "gap", 0, 20, 1)
-    needs(panel, docks, row)
-    y = slider(panel, y, "Height", "The tallest it gets, in pixels.", "maxHeight", ns.MIN_HEIGHT, ns.MAX_HEIGHT, 10)
-    y = check(panel, y, "Fit to quests", "Grows and shrinks, up to Height.", "fitHeight")
-    y = check(panel, y, "Drag to resize", "Drag the outer edge, or the corner for width too.", "dragHeight")
-    return reset(panel, y, "window", { "standalone", "dockOpen", "width", "locked", "side", "gap", "maxHeight", "fitHeight", "dragHeight" })
-end)
