@@ -152,6 +152,8 @@ local function displayTab(panel, y)
     y = check(panel, y, "Highlight guide quests", "Tint quests in Zygor's current step.", "guideMark")
     _, y = UI.Header(panel, "Objectives", y)
     y = check(panel, y, "Collapse objectives", "Titles only. The arrow opens one quest.", "collapseObjectives")
+    y, row = check(panel, y, "Open once started", "Shows them from the first bit of progress. Needs Collapse objectives.", "openStarted")
+    needs(panel, "collapseObjectives", row)
     y = check(panel, y, "Hide finished objectives", "Within unfinished quests.", "hideFinished")
     y = check(panel, y, "Progress colours", "Colour objectives by progress.", "progressColour")
     y = check(panel, y, "Progress bars", "Under objectives with something to count.", "progressBars")
@@ -170,7 +172,7 @@ local function displayTab(panel, y)
     y = check(panel, y, "Quest icons", "Click one to focus its quest.", "icons")
     y, row = slider(panel, y, "Icon size", "20 matches Blizzard's list. Needs Quest icons.", "iconSize", 12, 32, 1)
     needs(panel, "icons", row)
-    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "showDistance", "guideMark", "collapseObjectives", "hideFinished",
+    return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "showDistance", "guideMark", "collapseObjectives", "openStarted", "hideFinished",
         "progressColour", "progressBars", "completeFlash", "completeSound", "worldTime", "icons", "iconSize" })
 end
 

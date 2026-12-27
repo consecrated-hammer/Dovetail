@@ -51,6 +51,7 @@ ns.DEFAULTS = {
     completeSound = "off",    -- off | quests | all (objectives too)
     hideFinished = false,
     collapseObjectives = false, -- titles only; a quest's arrow opens it
+    openStarted = false,      -- except quests with some progress
     textSize = 0,             -- 0 follows Zygor
     icons = true,
     iconSize = 16,            -- 20 matches Blizzard's list
@@ -82,6 +83,7 @@ local WHATS_NEW = {
     { version = "1.3.0", date = "2026-12-27", items = {
         { title = "Progress bars", text = "Objectives with something to count have a thin bar that fills as you go." },
         { title = "A flash for finishing", text = "Objectives and quests glow as you complete them. There's an optional sound too, under Quests, Display in settings." },
+        { title = "Open once started", text = "Collapsed quests can open by themselves once you make some progress. Turn on Collapse objectives, then Open once started, under Quests, Display in settings." },
         { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items, and how your party is getting on." },
         { title = "Wowhead links", text = "Right-click menus have a Wowhead link, ready to copy." },
         { title = "Distance", text = "Titles can show how far away a quest is. Turn it on under Quests, Display in settings." },

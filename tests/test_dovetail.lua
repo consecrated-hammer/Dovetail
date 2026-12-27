@@ -291,6 +291,25 @@ assert(texts():find("Wolves slain", 1, true), "the arrow opens one"); assert(not
 wow.Click(row("Elwynn")); assert(texts():find("Elwynn (1)", 1, true), "headings still fold"); wow.Click(row("Elwynn (1)"))
 more("Collapse objectives").func(); equal(texts(), open, "all come back")
 more("Collapse objectives").func(); assert(not texts():find("Wolves slain", 1, true), "it starts collapsed again")
+do -- Open once started
+    local wolves, report, char = log[2].objectives[1], log[2].objectives[2], ns.Char()
+    local function open() return texts():find("Wolves slain", 1, true) ~= nil end
+    local function progress(have, done) wolves.numFulfilled, report.finished, report.numFulfilled = have, done, done and 1 or 0; ns.Refresh() end
+    local function arrow() wow.Click(row("[5] Wolves").fold) end
+    progress(0, false); equal(open(), false, "off, it stays shut")
+    ns.db.openStarted = true; ns.Refresh(); equal(open(), false, "0 of 8 is shut")
+    assert(texts():find("Ready", 1, true), "a finished quest is open")
+    progress(1, false); equal(open(), true, "1 of 8 opens it")
+    progress(0, true); equal(open(), true, "so does another objective")
+    ns.db.hideFinished = true; ns.Refresh(); equal(open(), true, "even one that's hidden"); ns.db.hideFinished = false
+    progress(1, false); arrow(); equal(open(), false, "the arrow shuts it")
+    progress(2, false); equal(open(), false, "and more progress leaves it shut")
+    arrow(); equal(open(), true, "until the arrow opens it"); equal(char.opened[1], nil, "with nothing left to remember")
+    progress(0, false); arrow(); equal(open(), true, "the arrow opens one early")
+    progress(1, false); equal(open(), true, "and it stays open"); progress(0, false)
+    arrow(); equal(open(), false, "shut again"); progress(1, false); equal(open(), true, "it still opens when started")
+    ns.db.openStarted = false; progress(3, true); equal(open(), false, "off again, titles only")
+end
 local objectives = ns.Quests.list[1].objectives
 objectives[#objectives + 1] = { text = "5:00", timer = 300, state = "alert" }
 S:Layout(ns.Quests.list); assert(texts():find("5:00", 1, true), "a clock stays"); assert(not texts():find("Ready", 1, true), "without the rest")

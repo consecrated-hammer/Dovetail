@@ -940,6 +940,16 @@ local function markGuide(row, quest)
     row.guide:Show()
 end
 
+-- Whether a quest's objectives are folded away. With objectives collapsed,
+-- char.opened holds only what the player changed: true opened, false closed.
+local function isShut(quest)
+    local char = ns.Char()
+    if not ns.db.collapseObjectives then return char.folded[quest.id] end
+    local open = char.opened[quest.id]
+    if open == nil then open = ns.db.openStarted and quest.started end
+    return not open
+end
+
 function Dock:Layout(quests)
     local folded, focus = ns.Char().folded, ns.Quests:Focused()
     local size, y, group = textSize(), 0, nil
@@ -968,8 +978,7 @@ function Dock:Layout(quests)
             row.quest, row.isTitle = quest, true
             local text = quest.title .. (quest.tag and quest.tag ~= "" and (" " .. quest.tag) or "")
             if ns.db.showLevel and quest.level > 0 then text = ("[%d] %s"):format(quest.level, text) end
-            local shut = folded[quest.id]
-            if collapse then shut = not char.opened[quest.id] end
+            local shut = isShut(quest)
             y = place(row, text, indent, y, size, false, #quest.objectives > 0, shut, icon, ns.db.showDistance)
             row.text:SetTextColor(titleColour(quest))
             if ns.db.showDistance then paintYards(row) end
@@ -1484,10 +1493,17 @@ function Dock:Fold(key)
         -- Only until the fight or visit ends.
         self.override = not self:Folded()
     else
-        local keys = folded
         -- Quests are keyed by number, headings by name.
-        if ns.db.collapseObjectives and type(key) == "number" then keys = ns.Char().opened end
-        keys[key] = not keys[key] or nil
+        if ns.db.collapseObjectives and type(key) == "number" then
+            local quest = { id = key }
+            for _, listed in ipairs(ns.Quests.list) do if listed.id == key then quest = listed end end
+            local open, auto = isShut(quest), ns.db.openStarted and quest.started or false
+            -- Back to what the setting would do is no choice at all, so a quest
+            -- closed again before it's started still opens later.
+            if open == auto then ns.Char().opened[key] = nil else ns.Char().opened[key] = open end
+        else
+            folded[key] = not folded[key] or nil
+        end
     end
     ns.Refresh()
 end

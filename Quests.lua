@@ -52,6 +52,16 @@ local function objectives(questID)
     return rows, finished
 end
 
+-- Any progress at all counts, including objectives Hide finished leaves out.
+local function started(quest, finished)
+    if quest.complete then return true end
+    for _, done in pairs(finished) do if done then return true end end
+    for _, obj in ipairs(quest.objectives) do
+        if obj.state == "ready" or obj.state == "failed" or (obj.progress or 0) > 0 then return true end
+    end
+    return false
+end
+
 -- ── World quests and bonus objectives ─────────────────────────────────────
 
 local CRITICAL = 15 * 60
@@ -468,6 +478,7 @@ function Quests:Build()
         local frequency = known.info and known.info.frequency
         quest.daily, quest.weekly = frequency == DAILY, frequency == WEEKLY
         if taskByID[questID] then finished = addTask(quest, taskByID[questID]) end
+        quest.started = started(quest, finished)
         state[questID] = { complete = quest.complete, finished = finished }
         if db.attention then flagAttention(quest, needs[questID], known.info) end
         list[#list + 1] = quest
