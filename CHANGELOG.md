@@ -11,6 +11,7 @@ Seven boars down, one to go. Now there's a bar for that.
 
 - Objectives with something to count have a thin progress bar, in Zygor's own colour.
 - Objectives and quests glow for a moment when you finish them. Add a sound if you like yours with applause.
+- A magnifying glass in the header finds any quest in your log by name, zone or objective, even ones your filters hide. `/dt search boars` works too. Escape closes it.
 - Collapsed quests can open by themselves once you've made some progress. 0/10 stays folded, 1/10 pops open. Turn on **Collapse objectives**, then **Open once started**, under Quests, Display in settings.
 - Tooltips show what a quest pays: gold, XP, items and the ones you get to choose from.
 - In a party, tooltips also show how everyone else is getting on.

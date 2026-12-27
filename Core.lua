@@ -42,6 +42,7 @@ ns.DEFAULTS = {
     sort = "distance",        -- tracked | level | name | distance
     readyCount = true,        -- in the header, before the number shown
     logButton = true,         -- opens the quest log, beside the gear
+    searchButton = true,
     showLevel = true,
     difficultyColour = true,
     showDistance = false,     -- yards, beside the title
@@ -83,6 +84,7 @@ local WHATS_NEW = {
     { version = "1.3.0", date = "2026-12-27", items = {
         { title = "Progress bars", text = "Objectives with something to count have a thin bar that fills as you go." },
         { title = "A flash for finishing", text = "Objectives and quests glow as you complete them. There's an optional sound too, under Quests, Display in settings." },
+        { title = "Search", text = "Click the magnifying glass in the header to find any quest in your log by name, zone or objective, whatever your filters hide." },
         { title = "Open once started", text = "Collapsed quests can open by themselves once you make some progress. Turn on Collapse objectives, then Open once started, under Quests, Display in settings." },
         { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items, and how your party is getting on." },
         { title = "Wowhead links", text = "Right-click menus have a Wowhead link, ready to copy." },
@@ -228,6 +230,14 @@ HC.Commands:Add({
         ns.db.show = ns.db.show == "all" and "tracked" or "all"
         ns.Refresh()
         HC.Print(ns.db.show == "all" and "showing all quests" or "showing tracked quests")
+    end,
+})
+
+HC.Commands:Add({
+    name = "search", args = "[words]", section = "Quests", help = "Search your quests, or close the search",
+    run = function(args)
+        if not (ns.Dock and ns.Dock.active) then return HC.Print("the quest list isn't showing") end
+        ns.Dock:Search(args ~= "" or not ns.Dock.searching, args)
     end,
 })
 

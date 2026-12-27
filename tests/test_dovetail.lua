@@ -320,6 +320,54 @@ S.width = 60; S:PaintBar(); equal(chips[2].shown, false, "a narrow window pushes
 equal(more("Only this zone").checked, false, "into the menu")
 S.width = wide; S:PaintBar(); equal(chips[2].shown, true, "until there's room")
 
+do -- Search
+    local glass, box, db, char = panel.header.search, panel.search, ns.db, ns.Char()
+    local focused = false
+    box.SetFocus = function() focused = true end; box.ClearFocus = function() focused = false end
+    local function type_(text) box:SetText(text); box.scripts.OnTextChanged(box); flush() end
+    local before = texts()
+    equal(glass.shown, true, "a magnifying glass by default"); equal(box.shown, false, "with its box shut")
+    db.zoneOnly, db.show, db.maxQuests = true, "tracked", 1; ns.Refresh()
+    wow.Click(glass)
+    equal(box.shown, true, "a click opens the box"); equal(focused, true, "ready to type"); equal(panel.bar.shown, false, "in the filters' place")
+    type_("SPARE"); equal(texts(), "Westfall|[11] Spare|- Oats: 0/1", "finds what every filter hides, in any case")
+    type_("westfall"); assert(texts():find("Harvest", 1, true) and texts():find("Spare", 1, true), "by zone, past the limit")
+    assert(not texts():find("Wolves", 1, true), "and nothing else")
+    db.collapseObjectives = true; char.folded["z:Westfall"] = true
+    type_("oats"); equal(texts(), "Westfall|[11] Spare|- Oats: 0/1", "by objective, which opens along with its zone")
+    equal(row("[11] Spare").fold.shown, false, "with no arrow to shut it")
+    S:Fold("z:Westfall"); S:Fold(3); equal(char.folded["z:Westfall"], true, "folds aren't touched"); equal(char.opened[3], nil, "nor are quests")
+    type_("spare"); equal(texts(), "Westfall|[11] Spare", "a title match stays collapsed")
+    type_("westfall oats"); equal(ns.Quests.count, 1, "every word counts"); type_("wolves oats"); equal(ns.Quests.count, 0, "not just one")
+    equal(panel.none.shown, true, "nothing found says so"); equal(panel.shown, true, "and keeps the window")
+    type_("%d("); equal(ns.Quests.count, 0, "symbols are only text")
+    box.IsMouseOver = function() return true end; focused = true
+    box.scripts.OnEvent(box); equal(focused, true, "a click in the box keeps the keyboard")
+    box.IsMouseOver = function() return false end; box.scripts.OnEvent(box); equal(focused, false, "one elsewhere gives it back")
+    db.collapseObjectives, char.folded["z:Westfall"] = false, nil
+    db.zoneOnly, db.show, db.maxQuests = false, "tracked", 0
+    box.scripts.OnEscapePressed(box)
+    equal(box.shown, false, "Escape shuts it"); equal(panel.none.shown, false, "message too"); equal(panel.bar.shown, true, "the filters return")
+    equal(texts(), before, "and so does the list")
+
+    SlashCmdList.DOVETAIL("search spare"); equal(ns.Quests.count, 1, "by command")
+    wow.Click(panel.header); equal(S.searching, false, "collapsing ends it"); equal(panel.height, 22, "and collapses")
+    wow.Click(glass); assert(panel.height > 22, "searching opens a collapsed list")
+    wow.Click(glass); equal(panel.height, 22, "until it's done"); wow.Click(panel.header); equal(texts(), before, "open again")
+
+    wow.Click(glass); type_("spare"); combat = true
+    S.events.scripts.OnEvent(S.events, "PLAYER_REGEN_DISABLED")
+    equal(focused, false, "a fight takes the keyboard back"); equal(ns.Quests.count, 1, "but keeps the search")
+    combat = false; S.events.scripts.OnEvent(S.events, "PLAYER_REGEN_ENABLED")
+    db.foldCombat, combat = true, true; S.events.scripts.OnEvent(S.events, "PLAYER_REGEN_DISABLED")
+    equal(panel.height, 22, "unless fights collapse the list"); equal(S.searching, false, "which ends it")
+    wow.Click(glass); assert(panel.height > 22, "though it can start mid-fight"); tick(); equal(S.searching, true, "and last")
+    wow.Click(glass); equal(panel.height, 22, "then collapse again")
+    combat = false; S.events.scripts.OnEvent(S.events, "PLAYER_REGEN_ENABLED"); db.foldCombat = false; ns.Refresh()
+    db.searchButton = false; ns.Refresh(); equal(glass.shown, false, "the button is optional"); db.searchButton = true; ns.Refresh()
+    equal(texts(), before, "nothing left behind")
+end
+
 local tall = panel.height
 ns.db.filterBar = false; ns.Refresh()
 equal(panel.bar.shown, false, "the bar can go"); equal(tall - panel.height, 17, "and takes its room")

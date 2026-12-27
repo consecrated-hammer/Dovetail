@@ -381,6 +381,35 @@ local function flagAttention(quest, need, info)
     quest.attention = (need or finish) and true or false
 end
 
+-- ── Search ────────────────────────────────────────────────────────────────
+
+-- The words to look for, or nil. A search looks through the whole log, past
+-- every filter, and isn't saved.
+function Quests:Search(text)
+    local words = {}
+    for word in (text or ""):lower():gmatch("%S+") do words[#words + 1] = word end
+    self.words = #words > 0 and words or nil
+end
+
+-- Every word has to be somewhere in the title, zone or objectives. quest.hit
+-- says the objectives were needed, so they have to show.
+local function matches(quest)
+    local name = (quest.title .. " " .. (quest.tag or "") .. " " .. (quest.task and "" or quest.zone)):lower()
+    local parts, hit = {}, false
+    for _, obj in ipairs(quest.objectives) do
+        if not obj.timer then parts[#parts + 1] = obj.text:lower() end
+    end
+    local rest = table.concat(parts, "\n")
+    for _, word in ipairs(Quests.words) do
+        if not name:find(word, 1, true) then
+            if not rest:find(word, 1, true) then return false end
+            hit = true
+        end
+    end
+    quest.hit = hit
+    return true
+end
+
 -- Applies the filters and the limit to a sorted list. Pinned, focused, urgent
 -- and current guide quests pass every filter; the limit never cuts the focused
 -- or urgent ones. World quests and bonus objectives pass both: they're already
@@ -397,11 +426,12 @@ local function trim(list, here)
         if near and not (quest.zone == here or near[quest.id]) then return false end
         return not (db.hideLow and C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(quest.id))
     end
+    local pass = Quests.words and matches or passes
     for _, quest in ipairs(list) do
-        if passes(quest) then passed[#passed + 1] = quest end
+        if pass(quest) then passed[#passed + 1] = quest end
     end
     list = passed
-    if db.maxQuests > 0 and #list > db.maxQuests then
+    if not Quests.words and db.maxQuests > 0 and #list > db.maxQuests then
         local kept = {}
         for index, quest in ipairs(list) do
             if index <= db.maxQuests or quest.attention or quest.task then
@@ -455,7 +485,7 @@ function Quests:Build()
     for _, questID in ipairs(order) do
         local info = byID[questID].info
         local finish = db.attention and info.isAutoComplete and C_QuestLog.IsComplete(questID)
-        if (db.show == "all" or pinned[questID] or finish) and not (info.isHidden or info.isTask or info.isBounty) then
+        if (db.show == "all" or self.words or pinned[questID] or finish) and not (info.isHidden or info.isTask or info.isBounty) then
             want(questID)
         end
     end

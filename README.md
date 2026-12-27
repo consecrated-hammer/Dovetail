@@ -22,6 +22,7 @@ None of it moves in combat, so opening the log and using a quest-starting item
 from the list wait until the fight ends.
 
 - `/dt` opens settings, `/dt toggle` turns the list on or off.
+- `/dt search [words]` searches the whole log, past the filters.
 - `/dt standalone` switches between Zygor's window and its own.
 - `/dt collapse` collapses or expands the list, `/dt all` switches between tracked and all quests.
 

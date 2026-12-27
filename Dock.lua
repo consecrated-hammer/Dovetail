@@ -8,7 +8,7 @@ local HC = ns.HammerCore
 local Dock = { rows = {}, used = 0, offset = 0 }
 ns.Dock = Dock
 
-local HEADER, PAD, MIN_VIEW, CORNER, TUCK, GRIP, BAR, BARLINE = 22, 8, 60, 7, 9, 6, 15, 3
+local HEADER, PAD, MIN_VIEW, CORNER, TUCK, GRIP, BAR, BARLINE, FIND = 22, 8, 60, 7, 9, 6, 15, 3, 18
 local LOG_ICON = "UI-HUD-MicroMenu-Questlog-"
 local MEDIA = "Interface\\AddOns\\Dovetail\\Textures\\"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -163,6 +163,41 @@ local function buildBar(panel)
     return bar
 end
 
+-- The search box, which takes the filter bar's place while it's open.
+local function buildSearch(panel)
+    local box = CreateFrame("EditBox", nil, panel)
+    box:SetPoint("TOPLEFT", panel.header, "BOTTOMLEFT", PAD - 3, -2)
+    box:SetPoint("TOPRIGHT", panel.header, "BOTTOMRIGHT", 3 - PAD, -2)
+    box:SetHeight(FIND)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(60)
+    box:SetTextInsets(5, 5, 0, 0)
+    box.back = texture(box, "BACKGROUND")
+    box.back:SetAllPoints()
+    box.back:SetVertexColor(0, 0, 0, 0.45)
+    box.hint = box:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    box.hint:SetPoint("LEFT", 6, 0)
+    box.hint:SetText("Search all your quests")
+    box:SetScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        self.hint:SetShown(text == "")
+        if not Dock.searching then return end
+        ns.Quests:Search(text)
+        Dock.offset = 0
+        Dock:Queue()
+    end)
+    box:SetScript("OnEscapePressed", function() Dock:Search(false) end)
+    box:SetScript("OnEnterPressed", function(self)
+        if ns.Quests.words then self:ClearFocus() else Dock:Search(false) end
+    end)
+    -- A click anywhere else gives the keyboard back, so movement keys move.
+    box:SetScript("OnEditFocusGained", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
+    box:SetScript("OnEditFocusLost", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
+    box:SetScript("OnEvent", function(self) if not self:IsMouseOver() then self:ClearFocus() end end)
+    box:Hide()
+    return box
+end
+
 local function paintDot(chip)
     local on = chip.filter.get()
     -- A green light for on. Zygor's accent colour reads as a warning here.
@@ -292,6 +327,22 @@ local function build(parent)
     header.log:SetScript("OnLeave", function()
         if not (ns.Clicks.log and ns.Clicks.log:IsShown()) then Dock:LogHover(false) end
     end)
+    header.search = CreateFrame("Button", nil, header)
+    header.search:SetSize(12, 14)
+    header.search.icon = texture(header.search, "ARTWORK")
+    header.search.icon:SetSize(12, 12)
+    header.search.icon:SetPoint("CENTER")
+    header.search.icon:SetAtlas("common-search-magnifyingglass")
+    header.search:SetScript("OnClick", function() GameTooltip:Hide(); Dock:Search(not Dock.searching) end)
+    header.search:SetScript("OnEnter", function(self)
+        self.over = true
+        Dock:PaintSearch()
+        if not ns.db.tooltips then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(Dock.searching and "Close search" or "Search quests", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    header.search:SetScript("OnLeave", function(self) self.over = false; Dock:PaintSearch(); GameTooltip:Hide() end)
     header:SetScript("OnClick", function(_, mouse)
         if mouse == "RightButton" then Dock:HeaderMenu() else Dock:Fold("all") end
     end)
@@ -308,7 +359,7 @@ local function build(parent)
         GameTooltip:SetText(self.label:GetText() or "Quests", 1, 1, 1)
         GameTooltip:AddLine(("%d ready to hand in"):format(Quests.done or 0), 1, 0.82, 0)
         GameTooltip:AddLine(("%d shown"):format(Quests.count), 0.8, 0.8, 0.8)
-        if hidden > 0 then GameTooltip:AddLine(("%d hidden by filters"):format(hidden), 0.6, 0.6, 0.6) end
+        if hidden > 0 then GameTooltip:AddLine((Quests.words and "%d don't match" or "%d hidden by filters"):format(hidden), 0.6, 0.6, 0.6) end
         if ns.Alone() and not ns.db.locked then GameTooltip:AddLine("Drag to move", 0.5, 0.5, 0.5) end
         GameTooltip:Show()
     end)
@@ -316,6 +367,10 @@ local function build(parent)
     panel.header = header
 
     panel.bar = buildBar(panel)
+    panel.search = buildSearch(panel)
+    panel.none = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    panel.none:SetText("No quests match")
+    panel.none:Hide()
 
     local view = CreateFrame("ScrollFrame", nil, panel)
     view:SetPoint("BOTTOMRIGHT", 0, 4)
@@ -401,6 +456,9 @@ local function paint(folded, below)
     panel.header.arrow:SetRotation(folded and math.pi / 2 or 0)
     setFont(panel.header.label, textSize(), true)
     setFont(panel.header.count, textSize(), false)
+    setFont(panel.search, math.max(8, textSize() - 1), false)
+    setFont(panel.search.hint, math.max(8, textSize() - 1), false)
+    setFont(panel.none, math.max(7, textSize() - 1), false)
 end
 
 -- ── Rows ──────────────────────────────────────────────────────────────────
@@ -944,6 +1002,7 @@ end
 -- char.opened holds only what the player changed: true opened, false closed.
 local function isShut(quest)
     local char = ns.Char()
+    if ns.Quests.words and quest.hit then return false end
     if not ns.db.collapseObjectives then return char.folded[quest.id] end
     local open = char.opened[quest.id]
     if open == nil then open = ns.db.openStarted and quest.started end
@@ -959,6 +1018,8 @@ function Dock:Layout(quests)
     -- With objectives collapsed, a quest's arrow opens just that one. Turning
     -- the setting off forgets which were open.
     local collapse, char = ns.db.collapseObjectives, ns.Char()
+    -- A search opens every zone, without changing which are folded.
+    local function zoneShut(name) return not ns.Quests.words and folded["z:" .. name] end
     if not collapse and next(char.opened) then char.opened = {} end
     local counts = {}
     for _, quest in ipairs(quests) do
@@ -967,19 +1028,19 @@ function Dock:Layout(quests)
     for _, quest in ipairs(quests) do
         if quest.group and quest.group ~= group then
             group = quest.group
-            local shut = folded["z:" .. group]
+            local shut = zoneShut(group)
             local row = acquire()
             row.group = group
-            y = place(row, shut and ("%s (%d)"):format(group, counts[group]) or group, PAD, y + (y > 0 and 4 or 0), size, true, true, shut)
+            y = place(row, shut and ("%s (%d)"):format(group, counts[group]) or group, PAD, y + (y > 0 and 4 or 0), size, true, not ns.Quests.words, shut)
             row.text:SetTextColor(0.9, 0.9, 0.9)
         end
-        if not (quest.group and folded["z:" .. quest.group]) then
+        if not (quest.group and zoneShut(quest.group)) then
             local row = acquire()
             row.quest, row.isTitle = quest, true
             local text = quest.title .. (quest.tag and quest.tag ~= "" and (" " .. quest.tag) or "")
             if ns.db.showLevel and quest.level > 0 then text = ("[%d] %s"):format(quest.level, text) end
             local shut = isShut(quest)
-            y = place(row, text, indent, y, size, false, #quest.objectives > 0, shut, icon, ns.db.showDistance)
+            y = place(row, text, indent, y, size, false, #quest.objectives > 0 and not (ns.Quests.words and quest.hit), shut, icon, ns.db.showDistance)
             row.text:SetTextColor(titleColour(quest))
             if ns.db.showDistance then paintYards(row) end
             glowTitle(row, quest, shut)
@@ -1255,8 +1316,14 @@ end
 function Dock:Folded()
     local reason = self:FoldReason()
     if reason ~= self.reason then self.reason, self.override = reason, nil end
+    if self.searching then return false end
     if reason then return self.override == nil or self.override end
     return ns.Char().folded.all and true or false
+end
+
+-- What the filter bar or the search box takes up.
+function Dock:BarRoom()
+    return self.searching and FIND + 3 or ns.db.filterBar and BAR + 2 or 0
 end
 
 -- Space under the rows: enough to keep them clear of the resize corner.
@@ -1272,7 +1339,7 @@ function Dock:Fit(folded)
         self.panel:SetHeight(HEADER)
         return
     end
-    local frame = HEADER + 3 + self:Foot() + (ns.db.filterBar and BAR + 2 or 0)
+    local frame = HEADER + 3 + self:Foot() + self:BarRoom()
     local most = math.max(MIN_VIEW, math.min(ns.db.maxHeight, self.room) - frame)
     local fit = math.max(self.content, 14)
     local grip = self.panel.grip
@@ -1358,7 +1425,7 @@ function Dock:Render()
     self:Celebrate(ns.Quests.finished or {})
     local total = ns.Quests.total
     -- A filter that hides everything keeps the header, so it can be undone.
-    local empty = total == 0 and ns.db.hideEmpty
+    local empty = total == 0 and ns.db.hideEmpty and not self.searching
     if empty ~= self.empty then
         self.empty = empty
         self:Replace()
@@ -1377,17 +1444,27 @@ function Dock:Render()
     panel.header.count:SetText(not ns.db.readyCount and #quests
         or ("|cff%s%d|r / %d"):format(done > 0 and "ffd100" or "999999", done, #quests))
     panel.header.log:SetShown(ns.db.logButton)
+    local beside, gap = ns.db.logButton and panel.header.log or panel.header.gear, ns.db.logButton and -8 or -4
+    panel.header.search:SetShown(ns.db.searchButton)
+    if ns.db.searchButton then
+        panel.header.search:ClearAllPoints()
+        panel.header.search:SetPoint("RIGHT", beside, "LEFT", -7, 0)
+        beside, gap = panel.header.search, -7
+    end
+    self:PaintSearch()
     panel.header.count:ClearAllPoints()
-    panel.header.count:SetPoint("RIGHT", ns.db.logButton and panel.header.log or panel.header.gear, "LEFT",
-        ns.db.logButton and -8 or -4, 0)
+    panel.header.count:SetPoint("RIGHT", beside, "LEFT", gap, 0)
     self:Layout(quests)
     self:Fit(folded)
     panel.view:SetShown(not folded)
-    local bar = ns.db.filterBar and not folded
+    panel.search:SetShown(self.searching or false)
+    panel.none:SetShown(ns.Quests.words and #quests == 0 or false)
+    panel.none:SetPoint("TOPLEFT", panel.view, "TOPLEFT", PAD, -1)
+    local bar = ns.db.filterBar and not folded and not self.searching
     panel.bar:SetShown(bar)
     if bar then self:PaintBar() end
     panel.view:ClearAllPoints()
-    panel.view:SetPoint("TOPLEFT", panel.header, "BOTTOMLEFT", 0, -3 - (bar and BAR + 2 or 0))
+    panel.view:SetPoint("TOPLEFT", panel.header, "BOTTOMLEFT", 0, -3 - (folded and 0 or self:BarRoom()))
     panel.view:SetPoint("BOTTOMRIGHT", 0, self:Foot())
     local edge = self.side == "below" and "BOTTOM" or "TOP"
     panel.grip:ClearAllPoints()
@@ -1429,6 +1506,9 @@ end
 
 function Dock:Check(force)
     self:AutoHide()
+    -- A fight or place that collapses the list ends a search begun before it.
+    local why = self:FoldReason()
+    if self.searching and why and why ~= self.reason then self:StopSearch() end
     local _, frame = ns.Zygor()
     local shown = frame and frame:IsVisible() and true or false
     local alone = ns.Alone()
@@ -1443,7 +1523,7 @@ function Dock:Check(force)
         force = true
         -- What's finished while the list is away is old news.
         ns.Quests:StartAfresh()
-        if not active and self.panel then self.panel:Hide(); self:Clear() end
+        if not active and self.panel then self:StopSearch(); self.panel:Hide(); self:Clear() end
     end
     self:CheckLog()
     self:Replace()
@@ -1487,8 +1567,48 @@ end
 
 -- ── Actions ───────────────────────────────────────────────────────────────
 
+function Dock:PaintSearch()
+    local button = self.panel.header.search
+    local c = (self.searching or button.over) and skin("Accent") or { 0.6, 0.6, 0.6 }
+    button.icon:SetVertexColor(c[1], c[2], c[3])
+end
+
+-- Forgets the search without drawing the list again.
+function Dock:StopSearch()
+    if not self.searching then return end
+    self.searching, self.offset = false, 0
+    ns.Quests:Search(nil)
+    self.panel.search:SetText("")
+    self.panel.search:ClearFocus()
+end
+
+-- Opens the search box, with words in it if given, or closes it.
+function Dock:Search(on, text)
+    if not self.active or not self.panel then return end
+    if not on then
+        self:StopSearch()
+        return ns.Refresh()
+    end
+    text = text or ""
+    self.searching, self.offset = true, 0
+    -- So Check knows the list was already collapsed when this began.
+    self.reason = self:FoldReason()
+    self.panel.search:SetText(text)
+    ns.Quests:Search(text)
+    ns.Refresh()
+    if text == "" then self.panel.search:SetFocus() end
+end
+
 function Dock:Fold(key)
     local folded = ns.Char().folded
+    if self.searching and key == "all" then
+        self:StopSearch()
+        if self:Folded() then return ns.Refresh() end
+    elseif ns.Quests.words then
+        -- A search keeps zones and matching objectives open.
+        if type(key) ~= "number" then return end
+        for _, quest in ipairs(ns.Quests.list) do if quest.id == key and quest.hit then return end end
+    end
     if key == "all" and self:FoldReason() then
         -- Only until the fight or visit ends.
         self.override = not self:Folded()
@@ -1612,6 +1732,7 @@ function Dock:Start()
         if event == "PLAYER_REGEN_ENABLED" then self.fighting = false; return self:Check() end
         if event == "PLAYER_REGEN_DISABLED" then
             self.fighting, ns.Items.lastCall = true, true
+            if self.searching then self.panel.search:ClearFocus() end -- the keys are for fighting now
             self:Check()
             ns.Items.lastCall = false
             return

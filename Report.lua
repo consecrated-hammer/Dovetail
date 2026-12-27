@@ -43,6 +43,7 @@ local function window(add)
         local reason = Dock:FoldReason()
         add("Collapsed: " .. yes(Dock:Folded()) .. (reason and " (" .. reason .. ")" or ""))
     end
+    add("Searching: " .. yes(ns.Quests.words))
     add("In combat: " .. yes(InCombatLockdown()))
     add("Blizzard quests: " .. (ns.Others.blizzard and "hidden" or "untouched"))
     add("Item buttons: " .. tostring(ns.Items.shown or 0) .. (ns.Items.pending and ", waiting for combat to end" or ""))
