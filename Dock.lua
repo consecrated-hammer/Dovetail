@@ -304,7 +304,7 @@ local function build(parent)
         GameTooltip:AddLine(("%d ready to hand in"):format(Quests.done or 0), 1, 0.82, 0)
         GameTooltip:AddLine(("%d shown"):format(Quests.count), 0.8, 0.8, 0.8)
         if hidden > 0 then GameTooltip:AddLine(("%d hidden by filters"):format(hidden), 0.6, 0.6, 0.6) end
-        if ns.db.standalone and not ns.db.locked then GameTooltip:AddLine("Drag to move", 0.5, 0.5, 0.5) end
+        if ns.Alone() and not ns.db.locked then GameTooltip:AddLine("Drag to move", 0.5, 0.5, 0.5) end
         GameTooltip:Show()
     end)
     header:SetScript("OnLeave", function(self) self.label:SetTextColor(1, 1, 1); GameTooltip:Hide() end)
@@ -970,7 +970,7 @@ function Dock:KeepSpot()
 end
 
 function Dock:StartMove()
-    if not ns.db.standalone or ns.db.locked then return end
+    if not ns.Alone() or ns.db.locked then return end
     self.moving = true
     self:Unhover(true)
     self.panel:StartMoving()
@@ -987,7 +987,7 @@ function Dock:StopMove()
 end
 
 function Dock:Dock(frame)
-    if ns.db.standalone then return self:Stand() end
+    if ns.Alone() then return self:Stand() end
     local panel = self.panel
     local below, above = space(frame)
     if not below then return false end
@@ -1062,7 +1062,7 @@ end
 
 -- Whether a place is what's keeping the window away.
 function Dock:AutoHidden()
-    if ns.db.standalone then
+    if ns.Alone() then
         local place = self:Place()
         return place and ns.db[place] == "hide" or false
     end
@@ -1117,7 +1117,7 @@ end
 -- The width is Zygor's, so the corner starts and ends a resize exactly as that
 -- window's own handle does, and respects its lock and limits.
 function Dock:StartWidth()
-    if ns.db.standalone then
+    if ns.Alone() then
         -- From here on it grows to the right, wherever it was lined up.
         self:KeepSpot()
         self.widening = { from = (GetCursorPosition()), width = self.width }
@@ -1179,7 +1179,7 @@ end
 function Dock:Render()
     self.queued = false
     local _, frame = ns.Zygor()
-    if not self.active or not (frame or ns.db.standalone) then return end
+    if not self.active or not (frame or ns.Alone()) then return end
     local quests = ns.Quests:Build()
     local panel = self.panel
     local total = ns.Quests.total
@@ -1245,12 +1245,13 @@ function Dock:Check(force)
     self:AutoHide()
     local _, frame = ns.Zygor()
     local shown = frame and frame:IsVisible() and true or false
-    local alone = ns.db.standalone
+    local alone = ns.Alone()
     local up = frame and (shown or ns.db.zygorHidden == "stay")
     if alone then up = not self:AutoHidden() end
     local active = ns.db.enabled and up and true or false
     if not self.panel and (alone or frame) then build(alone and UIParent or frame) end
-    if self.moving and not alone then self:StopMove() end
+    -- Zygor opened mid-drag.
+    if not alone then self:StopMove(); self.widening = nil end
     if active ~= self.active then
         self.active = active
         force = true
@@ -1323,6 +1324,8 @@ function Dock:HeaderMenu()
         { text = "Standalone window", checked = ns.db.standalone, func = function() ns.SetStandalone(not ns.db.standalone) end },
     }
     if ns.db.standalone then
+        items[#items + 1] = { text = "Dock when Zygor opens", checked = ns.db.dockOpen,
+            func = function() ns.db.dockOpen = not ns.db.dockOpen; ns.Refresh() end }
         items[#items + 1] = { text = "Lock position", checked = ns.db.locked, func = function() ns.db.locked = not ns.db.locked end }
         items[#items + 1] = { text = "Reset position", func = function() ns.db.spot = nil; ns.Refresh() end }
     end

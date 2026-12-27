@@ -37,7 +37,7 @@ local function window(add)
         .. (", %s x %s, scale %.2f"):format(round(frame:GetWidth()), round(frame:GetHeight()), frame:GetEffectiveScale() or 1)))
     add("Quest list: " .. (not panel and "not built" or (panel:IsVisible() and "shown" or "hidden")
         .. (", %s x %s"):format(round(panel:GetWidth()), round(panel:GetHeight()))))
-    add("Docked: " .. (ns.db.standalone and "no, standalone" or tostring(Dock.side or "no")) .. (not ns.db.standalone and Dock.standing and ", in place of Zygor" or ""))
+    add("Docked: " .. (ns.Alone() and "no, standalone" or tostring(Dock.side or "no")) .. (not ns.Alone() and Dock.standing and ", in place of Zygor" or ""))
     add("Place: " .. (Dock:Place() or "world") .. (Dock:AutoHidden() and ", hidden here" or ""))
     if panel then
         local reason = Dock:FoldReason()

@@ -795,13 +795,25 @@ do
     kind, ns.db.inRaid, ns.db.blizzardInstead = "none", "open", false; tick()
     equal(panel.shown, true, "it's back outside")
 
-    ZGV = zgv; ZGV.Frame = zygorFrame(); tick()
+    ZGV = zgv; ZGV.Frame = zygorFrame()
+    local at = ns.db.spot
+    tick(); equal(panel.parent, ZGV.Frame, "it docks when Zygor opens")
+    drag("OnDragStart"); equal(moves, 1, "and the header doesn't move it there")
+    ZGV.Frame:Hide(); tick(); equal(panel.parent, UIParent, "and goes back when Zygor closes")
+    equal(ns.db.spot, at, "to the same place"); equal(panel.shown, true, "still showing")
+    drag("OnDragStart"); ZGV.Frame:Show(); tick()
+    equal(S.moving, nil, "Zygor opening ends a drag"); equal(panel.parent, ZGV.Frame, "and docks"); flush()
+    ZGV.initialized, ZGV.ToggleFrame = true, function(self) self.Frame:SetShown(not self.Frame:IsShown()) end
+    kind, ns.db.inRaid = "raid", "hide"; tick(); tick()
+    equal(panel.shown, false, "a place that hides Zygor doesn't leave the list behind")
+    kind, ns.db.inRaid = "none", "open"; tick(); tick(); equal(panel.parent, ZGV.Frame, "docked again outside")
+    ns.db.dockOpen = false; tick()
     equal(panel.parent, UIParent, "an open Zygor window is left alone")
     ZGV.Frame:Hide(); tick(); equal(panel.shown, true, "and so is a closed one")
     ZGV.Frame:Show(); SlashCmdList.DOVETAIL("standalone")
     equal(panel.parent, ZGV.Frame, "off, it docks again"); equal(chips[3].shown, true, "with the guide filter")
     panel.GetLeft, panel.GetTop, GetCursorPosition = nil, nil, get
-    ns.db.width, ns.db.spot = 300, nil
+    ns.db.width, ns.db.spot, ns.db.dockOpen = 300, nil, true
 end
 
 -- Ellesmere's tracker: asked once, and only when it's running
@@ -866,7 +878,10 @@ for _, on in ipairs({ true, false }) do
     ns.db.standalone = on; Settings:Select("Window")
     equal(setting("Window", "Window", "Width").hcSlider.enabled, on, "width is for its own window")
     equal(setting("Window", "Window", "Lock position").hcCheckbox.enabled, on, "so is the lock")
-    equal(setting("Window", "Window", "Gap").hcSlider.enabled, not on, "the gap is for Zygor's")
+    equal(setting("Window", "Window", "Gap").hcSlider.enabled, true, "the gap matters while it can dock")
+    ns.db.dockOpen = false; Settings:Select("Window")
+    equal(setting("Window", "Window", "Gap").hcSlider.enabled, not on, "and not once it can't")
+    ns.db.dockOpen = true
 end
 for _, case in ipairs({ { "groupByZone", "Quests", "List", "Current zone first", "hcCheckbox" },
     { "attention", "Quests", "List", "Only needs attention", "hcCheckbox" },

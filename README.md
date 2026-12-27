@@ -8,7 +8,8 @@ trademark, so keep it out of the addon's name and logo, and only use it to say
 what the addon works with.
 
 Zygor Guides Viewer is optional: with **Standalone window** on, the list has a
-movable window of its own instead. With it off and no Zygor, nothing shows. `Dovetail.toc` loads
+movable window of its own instead, and docks while Zygor's is open if
+**Dock when Zygor opens** is on. With it off and no Zygor, nothing shows. `Dovetail.toc` loads
 on Retail and `Dovetail_Camelot.toc` on Forever; keep their file lists the same. Blizzard's quest
 sections go transparent rather than hidden, because Edit Mode manages them. If
 Ellesmere's quest tracker is running, the addon asks once whether to turn it

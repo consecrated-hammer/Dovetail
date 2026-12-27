@@ -22,13 +22,15 @@ local function questLimit(value)
 end
 
 -- Greys a setting out while the one it relies on is off, or on if off is
--- given. Its hint still shows.
+-- given. The key can be a function instead. Its hint still shows.
 local function needs(panel, key, row, button, off)
     local switch, title = rawget(row, "hcCheckbox"), rawget(row, "Title")
     local controls = { switch or rawget(row, "hcSlider") or button, rawget(row, "hcValueBox") }
     if controls[1].SetMotionScriptsWhileDisabled then controls[1]:SetMotionScriptsWhileDisabled(true) end
     local function apply()
-        local on = (ns.db[key] and true or false) ~= (off or false)
+        local value
+        if type(key) == "function" then value = key() else value = ns.db[key] end
+        local on = (value and true or false) ~= (off or false)
         if title then title:SetAlpha(on and 1 or 0.4) end
         for _, control in ipairs(controls) do
             control:SetEnabled(on)
@@ -216,6 +218,9 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits,
     local row, button
     _, y = UI.Header(panel, "Standalone", y)
     _, y = UI.Check(panel, "Standalone window", "Its own window, with or without Zygor.", y, get("standalone"), ns.SetStandalone)
+    y, row = check(panel, y, "Dock when Zygor opens", "Back to its own window when Zygor closes.", "dockOpen")
+    needs(panel, "standalone", row)
+    local function docks() return not ns.db.standalone or ns.db.dockOpen end
     y, row = slider(panel, y, "Width", "In pixels. Needs Standalone window.", "width", ns.MIN_WIDTH, ns.MAX_WIDTH, 10)
     needs(panel, "standalone", row)
     y, row = check(panel, y, "Lock position", "Off lets you drag it by the header.", "locked")
@@ -223,11 +228,11 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits,
     _, y = UI.Header(panel, "Position and size", y)
     y, row, button = choice(panel, y, "Position", "Auto swaps sides when there's no room.", "side",
         { "auto", "below", "above" }, { "Auto", "Below", "Above" })
-    needs(panel, "standalone", row, button, true)
+    needs(panel, docks, row, button)
     y, row = slider(panel, y, "Gap", "Space between the two windows.", "gap", 0, 20, 1)
-    needs(panel, "standalone", row, nil, true)
+    needs(panel, docks, row)
     y = slider(panel, y, "Height", "The tallest it gets, in pixels.", "maxHeight", ns.MIN_HEIGHT, ns.MAX_HEIGHT, 10)
     y = check(panel, y, "Fit to quests", "Grows and shrinks, up to Height.", "fitHeight")
     y = check(panel, y, "Drag to resize", "Drag the outer edge, or the corner for width too.", "dragHeight")
-    return reset(panel, y, "window", { "standalone", "width", "locked", "side", "gap", "maxHeight", "fitHeight", "dragHeight" })
+    return reset(panel, y, "window", { "standalone", "dockOpen", "width", "locked", "side", "gap", "maxHeight", "fitHeight", "dragHeight" })
 end)

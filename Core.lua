@@ -6,6 +6,7 @@ local HC = ns.HammerCore
 ns.DEFAULTS = {
     enabled = true,
     standalone = false,       -- its own window, with or without Zygor
+    dockOpen = true,          -- standalone, but docked while Zygor's window is open
     width = 300,              -- standalone only, as is locked
     locked = false,
     side = "auto",            -- auto | below | above
@@ -72,7 +73,7 @@ ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
     { version = "1.2.0", date = "2026-12-27", items = {
-        { title = "Standalone window", text = "Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Turn it on under Window in settings, or type /dt standalone, then drag the header to move it." },
+        { title = "Standalone window", text = "Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Turn it on under Window in settings, or type /dt standalone, then drag the header to move it. It docks whenever Zygor opens." },
     } },
     { version = "1.1.0", date = "2026-12-24", items = {
         { title = "Hide Zygor by place", text = "Dungeons, raids and battlegrounds can each collapse the quest list or hide Zygor's window, and it comes back when you leave. Retail also has Mythic, Mythic+, delves and arenas." },
@@ -157,6 +158,13 @@ function ns.Zygor()
     return zgv, frame
 end
 
+-- Whether the list is in its own window right now, not just allowed one.
+function ns.Alone()
+    if not ns.db.standalone then return false end
+    local _, frame = ns.Zygor()
+    return not (ns.db.dockOpen and frame and frame:IsVisible())
+end
+
 function ns.SetStandalone(on)
     ns.db.standalone = on
     ns.Refresh()
@@ -184,7 +192,7 @@ HC.Commands:Add({
     name = "standalone", section = "Quests", help = "Switch between Zygor's window and its own",
     run = function()
         ns.SetStandalone(not ns.db.standalone)
-        HC.Print(ns.db.standalone and "quest list has its own window" or "quest list joins Zygor's window")
+        HC.Print(ns.db.standalone and "quest list has its own window" .. (ns.db.dockOpen and " while Zygor is closed" or "") or "quest list joins Zygor's window")
     end,
 })
 
