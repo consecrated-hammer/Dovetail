@@ -789,6 +789,8 @@ do
     pick("Sort by..."); pick("Name"); equal(ns.db.sort, "name", "it sorts")
     chips[5].scripts.OnClick(chips[5]); equal(ns.db.sort, "distance", "nearest takes over")
     chips[5].scripts.OnClick(chips[5]); equal(ns.db.sort, "name", "and hands back")
+    S:HeaderMenu(); pick("Sort by..."); pick("Level"); S:HeaderMenu(); pick("Sort by..."); pick("Nearest")
+    chips[5].scripts.OnClick(chips[5]); equal(ns.db.sort, "level", "wherever nearest was chosen")
     S:HeaderMenu(); pick("Quest window..."); pick("Own window only"); equal(ns.WindowMode(), "own", "it picks the window")
     S:HeaderMenu(); pick("Lock position"); equal(ns.db.locked, true, "which can be locked"); ns.db.locked = false
     ns.db.filterBar = false; S:HeaderMenu(); pick("More filters...")
@@ -813,6 +815,12 @@ do
     equal(QuestObjectiveTracker.alpha, 0, "in place of Blizzard's quests")
     equal(panel.width, 300, "at its own width"); equal(S.side, "below", "growing down")
     equal(chips[3].shown, false, "no guide filter without Zygor")
+    local Menu, old, opened = ns.HammerCore.Menu, ns.HammerCore.Menu.Open, nil
+    Menu.Open = function(_, items) opened = items end
+    S:HeaderMenu()
+    for _, entry in ipairs(opened) do if entry.text == "Quest window..." then entry.func() break end end
+    equal(opened[2].disabled, true, "nor docking to it"); equal(opened[3].disabled, true, "either way")
+    assert(not opened[4].disabled and not opened[5].disabled, "its own window is fine"); Menu.Open = old
     ns.db.guideOnly = true; ns.Refresh(); assert(S.used > 0, "and an old one can't empty the list"); ns.db.guideOnly = false
     tick(); builds = 0; tick(); equal(builds, 0, "idle ticks do no work")
 

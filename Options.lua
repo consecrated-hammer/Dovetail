@@ -181,7 +181,7 @@ local function controlsTab(panel, y)
     needs(panel, "items", row, button)
     y, row = slider(panel, y, "Item size", "Needs Item buttons.", "itemSize", 16, 48, 1)
     needs(panel, "items", row)
-    return reset(panel, y, "controls", { "leftClick", "rightClick", "tooltips", "items", "itemSide", "itemSize" })
+    return reset(panel, y, "controls", { "leftClick", "rightClick", "tooltips", "items", "itemSide", "itemSize", "hideClick" })
 end
 
 -- Hidden quests, each with a button to bring it back.

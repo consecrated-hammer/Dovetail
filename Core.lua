@@ -197,6 +197,8 @@ ns.SORTS = { "tracked", "level", "name", "distance" }
 ns.SORT_LABELS = { "Tracked order", "Level", "Name", "Nearest" }
 
 function ns.Refresh()
+    -- Wherever Nearest is chosen, its filter can hand back the order before it.
+    if ns.db.sort ~= "distance" then ns.db.sortBefore = ns.db.sort end
     if ns.Dock and ns.ready then ns.Dock:Check(true) end
 end
 

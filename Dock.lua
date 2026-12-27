@@ -75,11 +75,7 @@ local FILTERS = {
         get = function() return ns.db.sort == "distance" end,
         -- Off goes back to the order it was in before.
         flip = function()
-            if ns.db.sort == "distance" then
-                ns.db.sort = ns.db.sortBefore or "tracked"
-            else
-                ns.db.sort, ns.db.sortBefore = "distance", ns.db.sort
-            end
+            ns.db.sort = ns.db.sort == "distance" and (ns.db.sortBefore or "tracked") or "distance"
         end },
 }
 for _, filter in ipairs(FILTERS) do
@@ -1328,11 +1324,11 @@ function Dock:Fold(key)
 end
 
 -- A menu of one setting's choices.
-local function choices(title, values, labels, current, pick)
+local function choices(title, values, labels, current, pick, off)
     return function()
         local items = { { text = title, title = true } }
         for index, value in ipairs(values) do
-            items[#items + 1] = { text = labels[index], checked = current() == value, func = function() pick(value) end }
+            items[#items + 1] = { text = labels[index], checked = current() == value, disabled = off and off(value), func = function() pick(value) end }
         end
         HC.Menu:Open(items, nil, 230)
     end
@@ -1351,7 +1347,9 @@ function Dock:HeaderMenu()
         { text = "Sort by...", func = choices("Sort by", ns.SORTS, ns.SORT_LABELS, function() return ns.db.sort end,
             function(value) put("sort", value)() end) },
         { separator = true },
-        { text = "Quest window...", func = choices("Quest window", ns.WINDOW_MODES, ns.WINDOW_LABELS, ns.WindowMode, ns.SetWindowMode) },
+        { text = "Quest window...", func = choices("Quest window", ns.WINDOW_MODES, ns.WINDOW_LABELS, ns.WindowMode, ns.SetWindowMode,
+            -- With no Zygor to dock to, the list and this menu would vanish.
+            function(mode) return (mode == "zygor" or mode == "stay") and not ns.Zygor() end) },
     }
     if ns.db.standalone then
         items[#items + 1] = switch("Lock position", "locked")
