@@ -23,6 +23,8 @@ local timers, tick = {}, nil
 InCombatLockdown = function() return combat end
 IsInGroup = function() return inGroup end
 UnitName = function() return "Tester" end
+UnitRace = function() return "Troll", "Troll" end; UnitClass = function() return "Mage", "MAGE" end
+UnitFactionGroup = function() return "Horde" end
 GetRealmName = function() return "Realm" end
 GetRealZoneText = function() return "Westfall" end
 IsModifiedClick = function() return false end
@@ -324,11 +326,14 @@ do -- Search
     local glass, box, db, char = panel.header.search, panel.search, ns.db, ns.Char()
     local focused = false
     box.SetFocus = function() focused = true end; box.ClearFocus = function() focused = false end
+    box.HasFocus = function() return focused end
     local function type_(text) box:SetText(text); box.scripts.OnTextChanged(box); flush() end
     local before = texts()
     equal(glass.shown, true, "a magnifying glass by default"); equal(box.shown, false, "with its box shut")
     db.zoneOnly, db.show, db.maxQuests = true, "tracked", 1; ns.Refresh()
     wow.Click(glass)
+    focused = false; flush(); equal(focused, true, "and takes the keyboard back if it's lost on opening")
+    glass.IsMouseOver = function() return true end; box.scripts.OnEvent(box); equal(focused, true, "the glass isn't elsewhere"); glass.IsMouseOver = nil
     equal(box.shown, true, "a click opens the box"); equal(focused, true, "ready to type"); equal(panel.bar.shown, false, "in the filters' place")
     type_("SPARE"); equal(texts(), "Westfall|[11] Spare|- Oats: 0/1", "finds what every filter hides, in any case")
     type_("westfall"); assert(texts():find("Harvest", 1, true) and texts():find("Spare", 1, true), "by zone, past the limit")
@@ -366,6 +371,39 @@ do -- Search
     combat = false; S.events.scripts.OnEvent(S.events, "PLAYER_REGEN_ENABLED"); db.foldCombat = false; ns.Refresh()
     db.searchButton = false; ns.Refresh(); equal(glass.shown, false, "the button is optional"); db.searchButton = true; ns.Refresh()
     equal(texts(), before, "nothing left behind")
+
+    -- Quests that aren't in the log
+    local done = { [102] = true }
+    C_QuestLog.IsQuestFlaggedCompleted = function(id) return done[id] or false end
+    local many = {}
+    for i = 1, 40 do many[i] = ("accept Errand %02d##%d |goto Durotar 1,2"):format(i, 500 + i) end
+    ZGV.registeredguides = { { missing = true }, { rawdata = table.concat({ "step",
+        "accept Hidden Foes##101 |goto Orgrimmar/0 31.75,37.82 |only if Troll Mage", "step",
+        "\taccept Finished Foes##102\t|goto Nagrand D 1.5,2.5", "\taccept Later Foes##103 |goto Westfall,48.30,74.30 |or",
+        "accept Priest Foes##104 |goto Westfall 1,2 |only if Priest", "accept Gated Foes##105 |only if completedq(9)",
+        "step", "accept Rogue Foes##106", "|only if not Mage", "step", "accept Troll Foes##107", "|only if Priest or Troll", "step",
+        "talk to him to accept Fake Foes##108", "accept Spare##3 |goto Westfall 1,2" }, "\n") },
+        { rawdata = table.concat(many, "\n", 1, 20) .. "\n" .. ("accept "):rep(300000) .. "\n" .. table.concat(many, "\n", 21) } }
+    ZGV.Chains = { [103] = { "AND", 101, 102 }, [107] = { "OR", 101, 102 }, [105] = "101" }
+    wow.Click(glass); equal(ns.Catalogue.busy, true, "guides are read as a search opens")
+    box:SetText("foes"); box.scripts.OnTextChanged(box); ns.Refresh(); equal(panel.none.text, "Still looking...", "and says so meanwhile")
+    flush(); equal(ns.Catalogue.busy, true, "a long guide takes several frames"); for _ = 1, 4 do flush() end; equal(ns.Catalogue.busy, false, "then it's done")
+    equal(texts(), "Not started|Later Foes|- Westfall 48.3, 74.3|- After Hidden Foes|Gated Foes|- After Hidden Foes|"
+        .. "Hidden Foes|- Orgrimmar 31.8, 37.8|Troll Foes", "ones you could take, this zone's first")
+    local found = row("Later Foes")
+    equal(found.fold.shown, false, "nothing to fold"); equal(ns.Quests.count, 0, "the counts are only the log's")
+    if found.icon then equal(found.icon.mark.texture, "Interface\\GossipFrame\\AvailableQuestIcon", "with a plain !") end
+    S:Click(found.quest, "LeftButton"); S:Hover(103); S:Unhover(true); equal(focus, 0, "a click does nothing to it")
+    type_("spare"); equal(texts(), "Westfall|[11] Spare|- Oats: 0/1", "one you have is listed once")
+    type_("oes orgr"); equal(texts(), "Not started|Hidden Foes|- Orgrimmar 31.8, 37.8", "zones count")
+    type_("oe"); equal(texts(), "", "two letters are too few")
+    type_("errand"); equal(S.rows[1].text.text, "Not started (25 of 40)", "long lists are cut, and say so")
+    done[101] = true; type_("later foes"); equal(texts(), "Not started|Later Foes|- Westfall 48.3, 74.3", "nothing left to do first")
+    db.searchAll = false; ns.Refresh(); equal(texts(), "", "it's optional"); db.searchAll = true
+    wow.Click(glass); equal(texts(), before, "and gone when it shuts")
+    local zgv = ZGV; ZGV = nil; ZygorGuidesViewer = nil; db.standalone = true; ns.Refresh()
+    equal(glass.shown, false, "no button without Zygor")
+    ZGV = zgv; db.standalone = false; ns.Refresh(); equal(glass.shown, true, "back with it"); equal(texts(), before, "as it was")
 end
 
 local tall = panel.height

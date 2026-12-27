@@ -78,9 +78,10 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits,
     y = check(panel, y, "Filter bar", "Quick filters under the header.", "filterBar")
     y = check(panel, y, "Ready count", "Quests to hand in, before the total.", "readyCount")
     y = check(panel, y, "Quest log button", "Beside the gear. Not in combat.", "logButton")
-    y = check(panel, y, "Search button", "Finds quests by name, zone or objective.", "searchButton")
+    y = check(panel, y, "Search button", "Finds any quest. Needs Zygor.", "searchButton")
+    y = check(panel, y, "Search quests not started", "Finds ones that aren't in your log too.", "searchAll")
     return reset(panel, y, "window", { "standalone", "dockOpen", "zygorHidden", "side", "gap", "width", "locked", "maxHeight", "fitHeight",
-        "dragHeight", "filterBar", "readyCount", "logButton", "searchButton" })
+        "dragHeight", "filterBar", "readyCount", "logButton", "searchButton", "searchAll" })
 end)
 
 -- When things show, on HammerCore's own Visibility page.

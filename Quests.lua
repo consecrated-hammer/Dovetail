@@ -448,7 +448,8 @@ end
 
 -- Each quest: { id, title, tag, level, zone, pinned, watched, complete, inLog,
 -- opens, objectives }, for urgent ones attention with ready, offer or starter,
--- and for world quests and bonus objectives task = "world" | "bonus".
+-- and for world quests and bonus objectives task = "world" | "bonus". A
+-- search adds ones not in the log, with found.
 -- self.finished is what's been finished since the last build.
 function Quests:Build()
     local db, pinned, hidden = ns.db, ns.Char().pinned, ns.Char().hidden
@@ -560,7 +561,16 @@ function Quests:Build()
     for _, quest in ipairs(list) do
         if quest.complete then self.done = self.done + 1 end
     end
-    self.list, self.count, self.finished = list, #list, justFinished(list, state)
+    self.count, self.finished = #list, justFinished(list, state)
+    -- Then the ones that aren't in the log. The counts are only about the log.
+    if self.words then
+        local skip = {}
+        for questID in pairs(byID) do skip[questID] = true end
+        for questID in pairs(seen) do skip[questID] = true end
+        for questID in pairs(hidden) do skip[questID] = true end
+        for _, quest in ipairs(ns.Catalogue:Find(self.words, skip, here)) do list[#list + 1] = quest end
+    end
+    self.list = list
     return list
 end
 

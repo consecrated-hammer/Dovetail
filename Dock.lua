@@ -177,7 +177,7 @@ local function buildSearch(panel)
     box.back:SetVertexColor(0, 0, 0, 0.45)
     box.hint = box:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     box.hint:SetPoint("LEFT", 6, 0)
-    box.hint:SetText("Search all your quests")
+    box.hint:SetText("Search quests")
     box:SetScript("OnTextChanged", function(self)
         local text = self:GetText() or ""
         self.hint:SetShown(text == "")
@@ -190,10 +190,23 @@ local function buildSearch(panel)
     box:SetScript("OnEnterPressed", function(self)
         if ns.Quests.words then self:ClearFocus() else Dock:Search(false) end
     end)
+    -- Lit while it has the keyboard.
+    box.line = texture(box, "BORDER")
+    box.line:SetPoint("BOTTOMLEFT")
+    box.line:SetPoint("BOTTOMRIGHT")
+    box.line:SetHeight(1)
+    box.line:Hide()
     -- A click anywhere else gives the keyboard back, so movement keys move.
-    box:SetScript("OnEditFocusGained", function(self) self:RegisterEvent("GLOBAL_MOUSE_DOWN") end)
-    box:SetScript("OnEditFocusLost", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN") end)
-    box:SetScript("OnEvent", function(self) if not self:IsMouseOver() then self:ClearFocus() end end)
+    box:SetScript("OnEditFocusGained", function(self)
+        self:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        local c = skin("Accent")
+        self.line:SetVertexColor(c[1], c[2], c[3], 1)
+        self.line:Show()
+    end)
+    box:SetScript("OnEditFocusLost", function(self) self:UnregisterEvent("GLOBAL_MOUSE_DOWN"); self.line:Hide() end)
+    box:SetScript("OnEvent", function(self)
+        if not self:IsMouseOver() and not panel.header.search:IsMouseOver() then self:ClearFocus() end
+    end)
     box:Hide()
     return box
 end
@@ -505,7 +518,7 @@ local function tooltip(quest)
     end
     if ns.db.tooltipParty then partyLines(quest) end
     if ns.db.tooltipRewards then rewardLines(quest) end
-    if quest.task and not quest.opens then
+    if quest.task and not quest.opens or quest.found and ns.db.wowhead then
         GameTooltip:AddLine("Right-click for options", 0.5, 0.5, 0.5)
     elseif quest.offer and not ns.db.hideBlizzard then
         GameTooltip:AddLine("Click it in Blizzard's list", 0.5, 0.5, 0.5)
@@ -659,7 +672,7 @@ end
 function Dock:Click(quest, mouse)
     if mouse == "RightButton" then
         local shift = IsShiftKeyDown and IsShiftKeyDown() and true or false
-        if not (quest.inLog or quest.task) then return quest.attention and self:QuestMenu(quest) end
+        if not (quest.inLog or quest.task) then return (quest.attention or quest.found and ns.db.wowhead) and self:QuestMenu(quest) end
         if not quest.opens or (ns.db.rightClick == "menu") ~= shift then return self:QuestMenu(quest) end
         if InCombatLockdown() then return notInCombat() end
         -- The click layer wasn't there to open the log: never do nothing.
@@ -732,7 +745,7 @@ local function paintIcon(row, quest, focused, size)
     local icon = row.icon
     icon:SetSize(size, size)
     icon:EnableMouse(quest.inLog or quest.task and true or false)
-    local new = quest.offer or quest.starter
+    local new = quest.offer or quest.starter or quest.found
     local disc = focused and "UI-QuestPoi-QuestNumber-SuperTracked" or "UI-QuestPoi-QuestNumber"
     local mark = quest.task and taskMark(quest) or quest.complete and "UI-QuestIcon-TurnIn-Normal"
         or focused and "Quest-In-Progress-Icon-Brown" or "Quest-In-Progress-Icon-yellow"
@@ -1441,12 +1454,14 @@ function Dock:Render()
     panel.header.label:SetText(ns.db.show == "all" and "All quests" or "Quests")
     -- Both numbers follow the filters; the header's tooltip says what they hide.
     local done = ns.Quests.done
-    panel.header.count:SetText(not ns.db.readyCount and #quests
-        or ("|cff%s%d|r / %d"):format(done > 0 and "ffd100" or "999999", done, #quests))
+    panel.header.count:SetText(not ns.db.readyCount and ns.Quests.count
+        or ("|cff%s%d|r / %d"):format(done > 0 and "ffd100" or "999999", done, ns.Quests.count))
     panel.header.log:SetShown(ns.db.logButton)
     local beside, gap = ns.db.logButton and panel.header.log or panel.header.gear, ns.db.logButton and -8 or -4
-    panel.header.search:SetShown(ns.db.searchButton)
-    if ns.db.searchButton then
+    -- Zygor's guides are what make a search worth a button.
+    local glass = ns.db.searchButton and ns.Zygor() and true or false
+    panel.header.search:SetShown(glass)
+    if glass then
         panel.header.search:ClearAllPoints()
         panel.header.search:SetPoint("RIGHT", beside, "LEFT", -7, 0)
         beside, gap = panel.header.search, -7
@@ -1458,6 +1473,7 @@ function Dock:Render()
     self:Fit(folded)
     panel.view:SetShown(not folded)
     panel.search:SetShown(self.searching or false)
+    panel.none:SetText(ns.Catalogue.busy and "Still looking..." or "No quests match")
     panel.none:SetShown(ns.Quests.words and #quests == 0 or false)
     panel.none:SetPoint("TOPLEFT", panel.view, "TOPLEFT", PAD, -1)
     local bar = ns.db.filterBar and not folded and not self.searching
@@ -1595,8 +1611,16 @@ function Dock:Search(on, text)
     self.reason = self:FoldReason()
     self.panel.search:SetText(text)
     ns.Quests:Search(text)
+    ns.Catalogue:Open()
     ns.Refresh()
-    if text == "" then self.panel.search:SetFocus() end
+    if text ~= "" then return end
+    local box = self.panel.search
+    box:SetFocus()
+    -- Something can take the keyboard as the box opens, such as chat closing
+    -- after a command, so ask again once that's over.
+    C_Timer.After(0, function()
+        if self.searching and not self.fighting and not box:HasFocus() then box:SetFocus() end
+    end)
 end
 
 function Dock:Fold(key)
