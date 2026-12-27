@@ -24,6 +24,7 @@ local combat, inGroup, focus, abandoned = false, false, 0, nil
 local timers, tick = {}, nil
 InCombatLockdown = function() return combat end
 IsInGroup = function() return inGroup end
+UnitExists = function() return false end
 UnitName = function() return "Tester" end
 UnitRace = function() return "Troll", "Troll", 8 end; UnitClass = function() return "Mage", "MAGE", 8 end
 local myLevel = 20; UnitLevel = function() return myLevel end
@@ -1315,7 +1316,7 @@ do
         -- What each person's part of the tooltip looks like.
         local function has(id, name, ...)
             onQuest[id], said[id] = onQuest[id] or {}, said[id] or {}
-            onQuest[id][name:match("^[^-]+")] = true
+            onQuest[id][name:match("^[^- ]+")] = true
             table.insert(said[id], { leftText = name, type = RETAIL and 18 or nil })
             for _, text in ipairs({ ... }) do table.insert(said[id], { leftText = "- " .. text, type = RETAIL and 8 or nil }) end
         end
@@ -1329,6 +1330,7 @@ do
             for i, dot in ipairs(r.dots) do out[i] = not dot.shown and "" or dot.alpha3 == 0.3 and "grey" or dot.texture:find("Ring", 1, true) and "ring" or "full" end
             return table.concat(out, " ")
         end
+        local BO = RETAIL and "Bo-Far" or "Bo Far" -- a realm on one, a surname on the other
         local wide, acquired = 0, getmetatable(S.rows[1].text).__index
         getmetatable(S.rows[1].text).__index = function(t, k) if k == "GetUnboundedStringWidth" then return function() return wide end end return acquired(t, k) end
         for _, r in ipairs(S.rows) do for _, dot in ipairs(r.dots) do dot.SetVertexColor = function(self, _, _, _, a) self.alpha3 = a end end end
@@ -1343,21 +1345,21 @@ do
         raid = true; tick(); S:Render(); misses("Ann", "not in raids"); equal(next(Party.cache), nil, "which forgets it all"); raid = false
 
         -- Two behind, then a window too narrow for both
-        reset(A, B); has(1, "Ann", "Wolves slain: 4/8", "Report"); has(1, "Bo-Far", "Wolves slain: 2/8", "Report"); read()
+        reset(A, B); has(1, "Ann", "Wolves slain: 4/8", "Report"); has(1, BO, "Wolves slain: 2/8", "Report"); read()
         sees("Bo 2/8 " .. two .. " Ann 4/8|", "two, furthest behind first")
         wide = 9999
         S:Render(); sees("2 behind " .. two .. " lowest Bo 2/8|", "or a count when they don't fit")
         wide = 0
 
         -- Done, not on it, and the same places throughout
-        reset(A, B, C); has(1, "Bo-Far", "Wolves slain: 8/8", "Report: 1/1"); has(1, "Cy", "Wolves slain: 5/8", "Report: 0/1"); read()
+        reset(A, B, C); has(1, BO, "Wolves slain: 8/8", "Report: 1/1"); has(1, "Cy", "Wolves slain: 5/8", "Report: 0/1"); read()
         equal(dots("[5] Wolves"), "grey full ring ", "a place each, in party order")
 
         reset(A); has(1, "Ann", "Wolves slain: 8/8", "Report"); read(); equal(dots("[5] Wolves"), "ring   ", "no count, so not assumed done")
         said[1][3].leftColor = { r = 0.5, g = 0.5, b = 0.5 }; read(); equal(dots("[5] Wolves"), "full   ", "until the game greys it out")
 
         -- Four others: Automatic picks its quests
-        reset(A, B, C, D); for i, name in ipairs({ "Ann", "Bo-Far", "Cy", "Di" }) do has(1, name, "Wolves slain: " .. i .. "/8") end
+        reset(A, B, C, D); for i, name in ipairs({ "Ann", BO, "Cy", "Di" }) do has(1, name, "Wolves slain: " .. i .. "/8") end
         focus, Party.latest = 0, nil; read(); misses("behind", "a full party keeps to its dots"); equal(dots("[5] Wolves"), "ring ring ring ring", "all four")
         focus = 1; S:Render(); sees("4 behind " .. two .. " lowest Ann 1/8|", "but not for the focused quest"); focus = 0
         local wolves = select(2, find(1)).objectives[1]
@@ -1367,9 +1369,9 @@ do
         ns.db.partyProgress = "auto"; ns.db.partyDots = false; S:Render(); equal(dots("[5] Wolves"), "   ", "dots are optional"); ns.db.partyDots = true
 
         -- Waiting on
-        reset(A, B); has(2, "Ann", "Oats: 1/6"); has(2, "Bo-Far", "Oats: 6/6"); read()
+        reset(A, B); has(2, "Ann", "Oats: 1/6"); has(2, BO, "Oats: 6/6"); read()
         sees("- Ready for turn-in|Waiting on Ann", "says who isn't done"); equal(dots("[12] Harvest"), "ring full  ", "beside the dots")
-        said[2] = nil; onQuest[2] = nil; has(2, "Ann", "Oats: 1/6"); has(2, "Bo-Far", "Oats: 2/6"); read(); sees("Waiting on 2", "or how many")
+        said[2] = nil; onQuest[2] = nil; has(2, "Ann", "Oats: 1/6"); has(2, BO, "Oats: 2/6"); read(); sees("Waiting on 2", "or how many")
         ns.db.partyWaiting = false; S:Render(); misses("Waiting", "optional"); ns.db.partyWaiting = true
 
         -- A fight that hides the numbers, one way or another
@@ -1386,6 +1388,104 @@ do
         issecretvalue = function(text) return text == "Hidden" end; read(); misses("Ann 1/8", "never the wrong person"); misses("Bo 1/8", "nor another"); issecretvalue = nil
 
         inGroup = false; tick(); S:Render(); misses("Ann", "gone with the party"); equal(next(Party.cache), nil, "and forgotten")
+
+        -- Sharing with others who have Dovetail
+        do
+            local Share, now, realTime = ns.Share, 100, GetTime
+            local out, result, locked, instance = {}, 0, false, false
+            GetTime = function() return now end
+            local oldChat = C_ChatInfo
+            C_ChatInfo = { RegisterAddonMessagePrefix = function() return 0 end, InChatMessagingLockdown = function() return locked end,
+                SendAddonMessage = function(prefix, text, channel)
+                    assert(prefix == "Dovetail" and #text <= 255 and not text:find("|", 1, true), "a message the game takes")
+                    if result == 0 then out[#out + 1] = { text, channel } end
+                    return result
+                end }
+            IsInGroup = function(kind) if kind == 2 then return instance end return inGroup end
+            local online = {}
+            UnitIsConnected = function(unit) return online[unit] ~= false end
+            local MINE = "Ann-Realm"
+            local function event(name, ...) Share.frame.scripts.OnEvent(Share.frame, name, ...) end
+            local function hear(text, from, channel) event("CHAT_MSG_ADDON", "Dovetail", text, channel or "PARTY", from or MINE) end
+            local function wait(seconds) for _ = 1, seconds * 5 do now = now + 0.2; tick() end S:Render() end
+            local function sent() local t = {}; for i, m in ipairs(out) do t[i] = m[1] end out = {}; return table.concat(t, " ") end
+            local objs = select(2, find(1)).objectives
+
+            Share:Start(); reset(A); has(1, "Ann", "Wolves slain: 1/8", "Report"); wait(3)
+            equal(sent(), "", "nothing while alone")
+            inGroup = true; event("GROUP_ROSTER_UPDATE"); wait(8); equal(sent(), "1H", "only a hello if nobody has it")
+            hear("1H"); wait(8)
+            local first = sent(); assert(first:find("^1Q") and first:find("1p3/8,1/1", 1, true) and first:find("2r", 1, true), "then all of it: " .. first)
+            wait(8); equal(sent(), "", "once")
+            objs[1].numFulfilled = 5; event("QUEST_LOG_UPDATE"); wait(2); equal(sent(), "1Q1p5/8,1/1", "then only what's new")
+            objs[1].numFulfilled = 3; result = 3; event("QUEST_LOG_UPDATE"); wait(4); result = 0; equal(sent(), "", "a refused message")
+            wait(4); equal(sent(), "1Q1p3/8,1/1", "goes later")
+            locked = true; objs[1].numFulfilled = 4; event("QUEST_LOG_UPDATE"); wait(6); equal(sent(), "", "none while WoW holds them back")
+            locked = false; wait(4); equal(sent(), "1Q1p4/8,1/1", "and it catches up"); objs[1].numFulfilled = 3; event("QUEST_LOG_UPDATE"); wait(2); sent()
+
+            -- Theirs beats the tooltip
+            sees("Ann 1/8", "the game's count until they say")
+            hear("1Q1p6/8,0/1"); wait(2); sees("Ann 6/8", "then their own"); sees("- Report|Ann 0/1", "with what the game doesn't count")
+            sent(); hear("1Q1p7/8,1/1"); wait(1); sees("Ann 7/8", "as it happens"); misses("Ann 1/1", "and done is done")
+            equal(dots("[5] Wolves"), "ring   ", "still going"); hear("1Q1r8/8,1/1"); wait(1); equal(dots("[5] Wolves"), "full   ", "until they're ready")
+            hear("1Q1x"); wait(1); sees("Ann 1/8", "without it, the game's again")
+            hear("1Q1p6/8,0/1"); locked = true; wait(1); sees("Ann 1/8", "held back, the game's is newer")
+            said[1] = nil; wait(1); sees("Ann 6/8", "or theirs, if that's all there is"); equal(Party.cache[1].people.Ann.stale, true, "marked as old"); locked = false; wait(1)
+            equal(Party.cache[1].people.Ann.stale, nil, "until it isn't")
+            local told = {}; for i, line in ipairs(Party:Told({ id = 1 })) do told[i] = line.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+            equal(table.concat(told, "|"), "Ann|- Wolves slain: 6/8|- Report: 0/1", "and the tooltip has it")
+
+            -- Nonsense, strangers and other channels
+            for _, bad in ipairs({ "1Q1p9", "1Q1p1/0", "1Q1p2/8,", "1Q1p200%", "1Q1z2/8", "2Q1p2/8", "1Q", "", "1Q1p1/99999999999", "1Q1p" .. ("2/8,"):rep(80) }) do hear(bad) end
+            hear("1Q1p2/8,0/1", "Stranger"); hear("1Q1p2/8,0/1", nil, "WHISPER"); hear("1Q1p2/8,0/1", nil, "RAID")
+            issecretvalue = function(v) return v == "1Q1p2/8,0/1" end; hear("1Q1p2/8,0/1"); issecretvalue = nil
+            wait(1); sees("Ann 6/8", "none of it counts")
+
+            -- What we send is what they'd read
+            Share.people.Ann = nil; hear("1H"); wait(7); local all = sent()
+            for text in all:gmatch("%S+") do hear(text) end
+            wait(1); equal(Share:For("Ann", 1).lines[1].short, "3/8", "there and back"); equal(Share:For("Ann", 2).ready, true, "ready too")
+
+            -- A long log takes several messages, all of it getting through
+            local realLog, realInfo, realObjectives = C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo, C_QuestLog.GetQuestObjectives
+            C_QuestLog.GetNumQuestLogEntries = function() return 35 end
+            C_QuestLog.GetInfo = function(i) return { questID = 70000 + i, title = "Q" } end
+            C_QuestLog.GetQuestObjectives = function() return { { text = "A", numFulfilled = 10, numRequired = 100 }, { text = "B", numFulfilled = 1, numRequired = 20 }, { text = "C", numFulfilled = 0, numRequired = 0 } } end
+            local realComplete = C_QuestLog.IsComplete; C_QuestLog.IsComplete = function() return false end
+            for _ = 1, 12 * 5 do now = now + 0.2; event("QUEST_LOG_UPDATE"); Share:Step() end
+            local messages, quests = #out, 0
+            for text in sent():gmatch("%S+") do for _ in text:gmatch("7%d%d%d%dp10/100,1/20,%-") do quests = quests + 1 end end
+            equal(quests, 35, "every quest once"); assert(messages > 2 and messages < 6, "in a few messages: " .. messages)
+            C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo, C_QuestLog.GetQuestObjectives, C_QuestLog.IsComplete = realLog, realInfo, realObjectives, realComplete
+            for _ = 1, 5 * 5 do now = now + 0.2; event("QUEST_LOG_UPDATE"); Share:Step() end
+            assert(sent():find("70001x", 1, true), "dropped quests are said to be")
+
+            -- Names: two people, same first name
+            local D2 = { "Ann", "MAGE", "Far" }; local ANN2 = RETAIL and "Ann-Far" or "Ann Far"
+            reset(A, D2); onQuest[1] = { Ann = true }; event("GROUP_ROSTER_UPDATE"); wait(3)
+            hear("1Q1p5/8,0/1", RETAIL and "Ann-Far" or "Ann Far-Realm"); hear("1Q1p2/8,0/1", RETAIL and "Ann-Elsewhere" or "Bob")
+            equal(Share:For(ANN2, 1).lines[1].short, "5/8", "the right one"); assert(Share:For("Ann", 1).lines[1].short ~= "5/8", "not the other")
+            if not RETAIL then
+                reset(D2); event("GROUP_ROSTER_UPDATE"); wait(3); hear("1Q1p4/8,0/1", "Ann-Realm")
+                equal(Share:For(ANN2, 1).lines[1].short, "4/8", "a surname can be left off")
+            end
+
+            -- Leaving, dropping out, instances, raids and the setting
+            reset(A); onQuest[1] = { Ann = true }; event("GROUP_ROSTER_UPDATE"); wait(2); equal(Share.people[ANN2], nil, "gone with them")
+            hear("1Q1p6/8,0/1"); wait(8); sent()
+            hear("1B"); equal(Share:Others(), 0, "bye"); hear("1Q1p6/8,0/1"); equal(Share:Others(), 1, "and back")
+            online.party1 = false; event("UNIT_CONNECTION"); wait(1); equal(Share:Others(), 0, "offline"); online = {}; event("UNIT_CONNECTION"); wait(3)
+            assert(sent():find("1H", 1, true), "asked again on return"); hear("1H"); wait(8); sent()
+            instance = true; objs[1].numFulfilled = 6; event("QUEST_LOG_UPDATE"); wait(2); equal(out[1][2], "INSTANCE_CHAT", "a dungeon finder group"); instance = false; sent()
+            event("PLAYER_ENTERING_WORLD"); wait(8); assert(sent():find("^1H 1Q"), "a loading screen starts over")
+            assert(ns.Report and Share.last == "sent", "for the report")
+            ns.db.partyShare = false; wait(1); equal(sent(), "1B", "off says so"); wait(5); hear("1Q1p6/8,0/1"); equal(sent(), "", "then nothing"); equal(Share:Others(), 0, "either way")
+            ns.db.partyShare = true; wait(1); equal(sent(), "1H", "on again"); hear("1H"); wait(7); sent()
+            raid = true; objs[1].numFulfilled = 3; event("QUEST_LOG_UPDATE"); wait(3); equal(sent(), "", "never in raids"); raid = false
+            inGroup = false; wait(1); equal(next(Share.people), nil, "forgotten with the party")
+            GetTime, C_ChatInfo, UnitIsConnected, Share.ready = realTime, oldChat, nil, nil
+            IsInGroup = function() return inGroup end
+        end
         UnitName, UnitClass, watches, ns.db.collapseObjectives = realName, realClass, oldWatches, oldFold
         getmetatable(S.rows[1].text).__index = acquired
         C_TooltipInfo, IsInRaid, RAID_CLASS_COLORS, C_QuestLog.IsUnitOnQuest = nil, nil, nil, nil

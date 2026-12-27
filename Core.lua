@@ -57,6 +57,7 @@ ns.DEFAULTS = {
     partyDots = true,         -- who's on each quest, and who's done
     partyProgress = "auto",   -- auto | always | tooltip | off
     partyWaiting = true,      -- says when you're done and someone else isn't
+    partyShare = true,        -- swaps progress with others who have Dovetail
     progressColour = true,
     progressBars = true,
     completeFlash = true,     -- a glow as an objective or quest is finished
@@ -98,7 +99,7 @@ local WHATS_NEW = {
         { title = "Search filters", text = "Under the search box, narrow things down to quests you have, new ones, this zone, ones you can start now, or dungeons. Try Zone and Can start with nothing typed for everything you could do right here. Quests you've completed are at the bottom with a tick." },
         { title = "Open once started", text = "Collapsed quests can open by themselves once you make some progress. Turn on Collapse objectives, then Open once started, under Quests, Display in settings." },
         { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items." },
-        { title = "Party progress", text = "In a party, a dot for each person shows who's on a quest, and fills in when they're done. See who's behind on each objective, and who you're waiting on. Nobody else needs Dovetail." },
+        { title = "Party progress", text = "In a party, a dot for each person shows who's on a quest, and fills in when they're done. See who's behind on each objective, and who you're waiting on. Nobody else needs Dovetail, but anyone who has it shares theirs with you as it happens." },
         { title = "Wowhead links", text = "Right-click menus have a Wowhead link, ready to copy." },
         { title = "Distance", text = "Titles can show how far away a quest is. Turn it on under Quests, Display in settings." },
     } },
@@ -288,6 +289,7 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_LOGIN" then
         ns.ready = true
+        ns.Share:Start()
         ns.Dock:Start()
         C_Timer.After(3, function() ns.Setup:Ask() end)
     end

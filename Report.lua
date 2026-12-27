@@ -66,6 +66,8 @@ local function quests(add)
     local people, with = #(ns.Party.roster or {}), 0
     for _, known in pairs(ns.Party.cache) do if known.any then with = with + 1 end end
     add(("Party: %s, %d others, on %d of these quests"):format(yes(ns.Party:On()), people, with))
+    local Share = ns.Share
+    add(("Sharing: %s, %d others have Dovetail, last message %s"):format(yes(Share.live), Share:Others(), Share.last or "none"))
     add("Guide step quests: " .. (guide ~= "" and guide or "none"))
     for index = 1, math.min(#list, QUEST_LINES) do
         local quest, flags = list[index], {}

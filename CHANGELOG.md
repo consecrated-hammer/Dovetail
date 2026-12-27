@@ -23,7 +23,8 @@ Seven boars down, one to go. Now there's a bar for that.
 - In a party, each quest has a dot per person in their class colour. A ring means they're on it, a full dot means they're done, and faint grey means they don't have it.
 - Under each objective, see who still has some to go, like `Thrall 4/10`. With four or five of you it sticks to the quest you're on, and says how many are behind and who's furthest back. No naming and shaming intended.
 - Finished before everyone else? **Waiting on** says who for. Hover over a quest for the full rundown.
-- Nobody else in the party needs Dovetail. Change or turn off any of it under Quests, Display, Party in settings.
+- Nobody else in the party needs Dovetail. If they do have it, you share progress straight to each other, so counts keep up as the boars go down.
+- Change or turn off any of it under Quests, Display, Party in settings.
 - Right-click menus have a Wowhead link, ready to copy.
 - Titles can show how far away a quest is, and count down as you get closer. It's off until you want it, under Quests, Display in settings.
 

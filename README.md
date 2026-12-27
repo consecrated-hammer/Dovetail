@@ -32,6 +32,7 @@ from the list wait until the fight ends.
 | --- | --- |
 | `Quests.lua` | Reads and sorts the quest log, and does the quest actions |
 | `Party.lua` | How the rest of a party is getting on, read from the game's own tooltip |
+| `Share.lua` | Swaps progress with party members who have Dovetail |
 | `Catalogue.lua` | Finds quests that aren't in the log, for search |
 | `QuestData_Camelot.lua` | The Forever quest list, built by `tools/build_quests.py`; Retail skips it |
 | `Dock.lua` | The window: docking, rows, folding, menus, hiding Zygor by place |
@@ -51,6 +52,12 @@ hides the numbers, the last known ones stay, dimmed. Parties only, not raids.
 - **Party dots:** one per person in party order. A ring is on it, full is done, faint grey doesn't have it.
 - **Party progress:** one line per objective. Automatic shows it on every quest with up to two others, and on the focused or last progressed quest with more.
 - **Waiting on:** who still has some to go once you're done.
+- **Share progress:** party members with Dovetail send each other their counts, so they're quicker and exact.
+
+`Share.lua` sends only what's changed, one message a second at most, and nothing
+until someone else in the party says hello. If WoW holds messages back, they go
+out when it lets go, and the tooltip fills in meanwhile. The message format is at
+the top of the file.
 
 World quests and bonus objectives are Retail only, switched on by
 `X-Dovetail-World-Quests` in `Dovetail.toc`. Blizzard's bonus section also holds

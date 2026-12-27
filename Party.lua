@@ -2,6 +2,7 @@ local _, ns = ...
 
 -- How the rest of a party is getting on with each quest. The game says who has
 -- a quest, and its party tooltip has their counts, so nobody else needs this.
+-- Anyone who does have it sends their own, through Share.lua.
 
 local Party = { cache = {}, hurry = 0 }
 ns.Party = Party
@@ -31,6 +32,36 @@ local function count(text)
     if percent then return percent, 100, percent .. "%" end
 end
 
+-- Names as written in different places: spacing and our own realm come and go.
+local function squash(name)
+    name = name:gsub("%s", ""):lower()
+    local own = GetRealmName and GetRealmName()
+    own = own and own ~= "" and not secret(own) and "-" .. own:gsub("%s", ""):lower()
+    return own and name:sub(-#own) == own and name:sub(1, -#own - 1) or name
+end
+
+-- Whose name it is, by its whole or, where allowed, a first name only one has.
+local function named(text, roster, first)
+    local want, found = squash(text), nil
+    for _, one in ipairs(roster) do if squash(one.full) == want then return one.full end end
+    if not first then return nil end
+    want = want:match("^[^%-]+")
+    for _, one in ipairs(roster) do
+        if squash(one.name) == want then
+            if found then return nil end
+            found = one.full
+        end
+    end
+    return found
+end
+
+-- Who sent a message. Forever can leave surnames off, and we may share a first name.
+function Party:Sender(sender)
+    local mine = UnitName("player")
+    local first = not ns.TASKS and not secret(mine) and mine and squash(mine) ~= squash(sender):match("^[^%-]*")
+    return named(sender, self:Roster(), first)
+end
+
 -- Raids are too big for this, and the game only says for your own subgroup.
 function Party:On() return IsInGroup() and not (IsInRaid and IsInRaid()) and true or false end
 
@@ -41,12 +72,13 @@ function Party:Roster()
     for index = 1, 4 do
         local unit = "party" .. index
         if UnitExists(unit) then
-            local name, realm = UnitName(unit)
-            if secret(name) or secret(realm) then return self.roster or {} end
+            -- The second name is a realm on Retail and a surname on Forever.
+            local name, second = UnitName(unit)
+            if secret(name) or secret(second) then return self.roster or {} end
             local _, class = UnitClass(unit)
             if secret(class) then class = nil end
             if name then
-                local full = realm and realm ~= "" and (name .. "-" .. realm) or name
+                local full = second and second ~= "" and (name .. (ns.TASKS and "-" or " ") .. second) or name
                 out[#out + 1] = { unit = unit, name = name, full = full, class = class }
             end
         end
@@ -60,10 +92,7 @@ end
 local function progress(questID, roster)
     local read = C_TooltipInfo and C_TooltipInfo.GetQuestPartyProgress
     local data, out, who, lost = read and read(questID, true, true), {}, nil, false
-    local function person(text)
-        for _, one in ipairs(roster) do if text == one.full then return one.full end end
-        for _, one in ipairs(roster) do if text:match("^[^%-]+") == one.name then return one.full end end
-    end
+    local function person(text) return named(text, roster, true) end
     for _, line in ipairs(data and data.lines or {}) do
         local text, kind = line.leftText, line.type
         if secret(text) or secret(kind) then
@@ -96,7 +125,7 @@ end
 -- Reads one quest again. True if anything changed.
 function Party:Read(questID)
     local roster, old = self:Roster(), self.cache[questID] or { people = {} }
-    local on, any = {}, false
+    local on, any, ask, locked = {}, false, false, ns.Share:Locked()
     for _, one in ipairs(roster) do
         local has = C_QuestLog.IsUnitOnQuest and C_QuestLog.IsUnitOnQuest(one.unit, questID)
         if secret(has) then
@@ -105,14 +134,20 @@ function Party:Read(questID)
         end
         on[one.full] = has and true or false
         any = any or on[one.full]
+        ask = ask or on[one.full] and (locked or not ns.Share:For(one.full, questID))
     end
-    local lines = any and progress(questID, roster) or {}
+    local lines = ask and progress(questID, roster) or {}
     local new, key = { people = {}, list = {}, any = any }, {}
     for _, one in ipairs(roster) do
         local was, has = old.people[one.full], lines[one.full]
         local person = { name = one.name, class = one.class, on = on[one.full] }
         if person.on then
-            if has and #has > 0 then
+            -- Their own word is best, unless messages are being held back.
+            local told = ns.Share:For(one.full, questID)
+            if told and not (locked and has and #has > 0) then
+                person.lines, person.ready, person.behind = told.lines, told.ready, told.behind
+                person.shared, person.stale = true, locked or nil
+            elseif has and #has > 0 then
                 person.lines, person.ready, person.behind = has, true, false
                 for _, line in ipairs(has) do
                     if not line.done and not has.ready then person.ready = false end
@@ -121,6 +156,7 @@ function Party:Read(questID)
             elseif was and was.lines then
                 -- Nothing readable just now, as in a fight: the last we knew, dimmed.
                 person.lines, person.ready, person.behind, person.stale = was.lines, was.ready, was.behind, true
+                person.shared = was.shared
             end
         end
         new.people[one.full], new.list[#new.list + 1] = person, person
@@ -146,11 +182,11 @@ function Party:Behind(known, obj)
     for _, person in ipairs(known.list) do
         local match
         for _, line in ipairs(person.on and person.lines or {}) do
-            if line.stem == want and not match then match = line end
+            if not person.shared and line.stem == want and not match then match = line end
         end
         -- Wording can differ, but the same place and total is the same objective.
         local same = not match and obj.index and person.on and person.lines and person.lines[obj.index]
-        if same and same.need and same.need == obj.need then match = same end
+        if same and same.need and (same.need == obj.need or person.shared) then match = same end
         if match and match.have and not match.done then
             out[#out + 1] = { name = person.name, class = person.class, stale = person.stale, short = match.short,
                 part = match.need > 0 and match.have / match.need or 0, order = #out }
@@ -179,6 +215,26 @@ function Party:Line(known, obj)
     local many = ("%d behind · lowest %s"):format(#behind, one)
     if #behind == 2 then return one .. " · " .. painted(behind[2]) .. " " .. behind[2].short, many, stale end
     return many, nil, stale
+end
+
+-- For the tooltip, when the game has nothing to say: a name, then their counts.
+function Party:Told(quest)
+    local known, out = self:For(quest), {}
+    local mine = known and C_QuestLog.GetQuestObjectives(quest.id) or {}
+    for _, person in ipairs(known and known.list or {}) do
+        if person.on and person.shared then
+            out[#out + 1] = { text = painted(person), r = 1, g = 1, b = 1 }
+            for index, line in ipairs(person.lines) do
+                local text = mine[index] and mine[index].text
+                if text and not secret(text) then
+                    local shade = line.done and 0.5 or 0.9
+                    text = plain(text):gsub("%s*%(?%d+%%%)?", ""):gsub("^%d+%s*/%s*%d+%s*", ""):gsub("%s*:?%s*%d+%s*/%s*%d+", "")
+                    out[#out + 1] = { text = "- " .. text .. (line.short and ": " .. line.short or ""), r = shade, g = shade, b = shade }
+                end
+            end
+        end
+    end
+    return out
 end
 
 -- For a quest that's ready to hand in while someone else is known to be short.

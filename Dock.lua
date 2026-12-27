@@ -539,6 +539,7 @@ end
 
 local function partyLines(quest)
     local lines = ns.Quests:Party(quest.id)
+    if #lines == 0 then lines = ns.Party:Told(quest) end
     if #lines > 0 then GameTooltip:AddLine("Party progress", 1, 0.82, 0) end
     for _, line in ipairs(lines) do GameTooltip:AddLine(line.text, line.r, line.g, line.b, true) end
 end
@@ -1913,6 +1914,6 @@ function Dock:Start()
     self.fighting = InCombatLockdown() and true or false
     ns.Quests:ScanBags()
     ns.Quests:StartAfresh(true)
-    self.ticker = C_Timer.NewTicker(0.2, function() self:Check() end)
+    self.ticker = C_Timer.NewTicker(0.2, function() ns.Share:Step(); self:Check() end)
     self:Check(true)
 end

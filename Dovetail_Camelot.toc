@@ -19,6 +19,7 @@ Core.lua
 Report.lua
 Quests.lua
 Party.lua
+Share.lua
 QuestData_Camelot.lua
 Catalogue.lua
 Others.lua
