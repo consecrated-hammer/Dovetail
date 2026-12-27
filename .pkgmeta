@@ -12,5 +12,6 @@ ignore:
   - .gitignore
   - .scratch
   - tests
+  - tools
   - CHANGELOG.md
   - README.md

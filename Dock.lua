@@ -1458,10 +1458,8 @@ function Dock:Render()
         or ("|cff%s%d|r / %d"):format(done > 0 and "ffd100" or "999999", done, ns.Quests.count))
     panel.header.log:SetShown(ns.db.logButton)
     local beside, gap = ns.db.logButton and panel.header.log or panel.header.gear, ns.db.logButton and -8 or -4
-    -- Zygor's guides are what make a search worth a button.
-    local glass = ns.db.searchButton and ns.Zygor() and true or false
-    panel.header.search:SetShown(glass)
-    if glass then
+    panel.header.search:SetShown(ns.db.searchButton)
+    if ns.db.searchButton then
         panel.header.search:ClearAllPoints()
         panel.header.search:SetPoint("RIGHT", beside, "LEFT", -7, 0)
         beside, gap = panel.header.search, -7

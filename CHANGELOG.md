@@ -11,9 +11,10 @@ Seven boars down, one to go. Now there's a bar for that.
 
 - Objectives with something to count have a thin progress bar, in Zygor's own colour.
 - Objectives and quests glow for a moment when you finish them. Add a sound if you like yours with applause.
-- With Zygor installed, a magnifying glass in the header finds any quest by name, zone or objective, even ones your filters hide. Escape closes it.
-- It finds quests you haven't picked up yet as well, thousands of them, with where each one starts. On Forever it can also say what comes first.
-- `/dt search boars` does the same from chat. Without Zygor, it searches your quest log.
+- A magnifying glass in the header finds any quest by name, zone or objective, even ones your filters hide. Escape closes it.
+- On Forever it knows over 4,000 quests you may not have picked up yet, where they start and what comes first. No other addon needed. Thanks to AllTheThings, DonData, CMaNGOS and ForeverDB.net for the legwork.
+- On Retail, Zygor's guides add thousands of quests you haven't started. On Forever they top up the list.
+- `/dt search boars` does the same from chat.
 - Collapsed quests can open by themselves once you've made some progress. 0/10 stays folded, 1/10 pops open. Turn on **Collapse objectives**, then **Open once started**, under Quests, Display in settings.
 - Tooltips show what a quest pays: gold, XP, items and the ones you get to choose from.
 - In a party, tooltips also show how everyone else is getting on.

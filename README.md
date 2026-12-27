@@ -22,7 +22,7 @@ None of it moves in combat, so opening the log and using a quest-starting item
 from the list wait until the fight ends.
 
 - `/dt` opens settings, `/dt toggle` turns the list on or off.
-- `/dt search [words]` finds any quest, past the filters, including ones you haven't picked up if you have Zygor. With Zygor there's a magnifying glass in the header too.
+- `/dt search [words]` finds any quest, past the filters, as does the magnifying glass in the header. Quests you haven't picked up come from Dovetail's own list on Forever, and from Zygor's guides on either client.
 - `/dt standalone` switches between Zygor's window and its own.
 - `/dt collapse` collapses or expands the list, `/dt all` switches between tracked and all quests.
 
@@ -31,6 +31,8 @@ from the list wait until the fight ends.
 | File | Job |
 | --- | --- |
 | `Quests.lua` | Reads and sorts the quest log, and does the quest actions |
+| `Catalogue.lua` | Finds quests that aren't in the log, for search |
+| `QuestData_Camelot.lua` | The Forever quest list, built by `tools/build_quests.py`; Retail skips it |
 | `Dock.lua` | The window: docking, rows, folding, menus, hiding Zygor by place |
 | `Items.lua` | Secure quest item buttons, changed only outside combat |
 | `Clicks.lua` | Clicks that need Blizzard's own buttons, and its pop-ups |
@@ -45,6 +47,16 @@ list leaves bonus objectives to it.
 
 Settings, commands and the minimap button come from HammerCore, vendored in
 `Libs/HammerCore`. Change it upstream and run `sync.py`; never edit the copy.
+
+## Forever quest list
+
+Run `python3 tools/build_quests.py` before each release to refresh it, or add
+`--check` to see what would change. The quests come from
+[DonData](https://github.com/WoW-Forever-Addons/dondata), which draws on
+[AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) (MIT),
+[CMaNGOS](https://github.com/cmangos/classic-db) and
+[ForeverDB.net](https://foreverdb.net) (both GPL v3). Zygor's guides are only
+read in game and never copied into the addon.
 
 ## Test and stage
 

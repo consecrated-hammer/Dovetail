@@ -85,7 +85,7 @@ local WHATS_NEW = {
     { version = "1.3.0", date = "2026-12-27", items = {
         { title = "Progress bars", text = "Objectives with something to count have a thin bar that fills as you go." },
         { title = "A flash for finishing", text = "Objectives and quests glow as you complete them. There's an optional sound too, under Quests, Display in settings." },
-        { title = "Search", text = "Got Zygor? Click the magnifying glass in the header to find any quest by name or zone, even ones you haven't picked up yet. Each shows where it starts." },
+        { title = "Search", text = "Click the magnifying glass in the header to find a quest by name or zone. On Forever that includes ones you haven't picked up yet, and where they start. On Retail, Zygor adds those." },
         { title = "Open once started", text = "Collapsed quests can open by themselves once you make some progress. Turn on Collapse objectives, then Open once started, under Quests, Display in settings." },
         { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items, and how your party is getting on." },
         { title = "Wowhead links", text = "Right-click menus have a Wowhead link, ready to copy." },

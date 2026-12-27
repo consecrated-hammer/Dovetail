@@ -18,6 +18,7 @@ Libs\HammerCore\HammerCore.xml
 Core.lua
 Report.lua
 Quests.lua
+QuestData_Camelot.lua
 Catalogue.lua
 Others.lua
 Items.lua

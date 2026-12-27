@@ -23,7 +23,7 @@ local timers, tick = {}, nil
 InCombatLockdown = function() return combat end
 IsInGroup = function() return inGroup end
 UnitName = function() return "Tester" end
-UnitRace = function() return "Troll", "Troll" end; UnitClass = function() return "Mage", "MAGE" end
+UnitRace = function() return "Troll", "Troll", 8 end; UnitClass = function() return "Mage", "MAGE", 8 end
 UnitFactionGroup = function() return "Horde" end
 GetRealmName = function() return "Realm" end
 GetRealZoneText = function() return "Westfall" end
@@ -106,7 +106,22 @@ ObjectiveTrackerFrame.Hide = function() error("the managed tracker must never be
 -- ── Load as the TOC does ──────────────────────────────────────────────────
 local ns = wow.LoadHammerCore("Libs/HammerCore", NAME)
 for line in io.lines(TOC) do
-    if line:match("^%w+%.lua") then assert(loadfile((line:gsub("%s+$", ""))))(NAME, ns) end
+    if line:match("^[%w_]+%.lua") then
+        assert(loadfile((line:gsub("%s+$", ""))))(NAME, ns)
+        if RETAIL then equal(ns.QuestData, nil, "Retail has no list") end
+        if not RETAIL and line:find("QuestData", 1, true) then
+            local lines, whole = 0, 0
+            for one in ns.QuestData:gmatch("[^\n]+") do
+                lines = lines + 1
+                if one:match("^%d+|%d*|[%d.]*|[%d.]*|[AH]?|[%d ]*|[%d ]*|[%d ]*|%d*|[^|]+$") then whole = whole + 1 end
+            end
+            equal(whole, lines, "every quest in the list reads"); assert(lines > 4000, "and there are plenty")
+            ns.QuestData = table.concat({ "901|1411|10.5|20.5|H|||||Listed Boars", "902|1411|1|2|A|||||Listed Alliance",
+                "903|1411|1|2||5 9||||Listed Priests", "904|||||8 9|2 8|901||Listed Crabs", "905||||||1 2|||Listed Humans",
+                "906|||||||901 904|1|Listed Either", "907|||||||901 902 904|2|Listed Some", "908|1411|1|2||||||Listed Moved",
+                "909|||||||||Listed Wrongly", "910|||||5||||Listed Ours" }, "\n") .. "\n"
+        end
+    end
 end
 equal(ns.DEFAULTS.show, "all", "shows every quest out of the box")
 equal(ns.DEFAULTS.zoneOnly, true, "in this zone only")
@@ -188,7 +203,7 @@ equal(texts(), "Harvest|- Ready for turn-in|Wolves|- Wolves slain: 3/8", "list o
 ns.db.hideFinished, ns.db.showLevel, ns.db.groupByZone = false, true, true; ns.Refresh()
 
 -- Zone filter and limit
-C_Map = { GetBestMapForUnit = function() return 7 end }
+C_Map = { GetBestMapForUnit = function() return 7 end, GetMapInfo = function(id) return id == 1411 and { name = "Durotar" } or nil end }
 C_QuestLog.GetQuestsOnMap = function() return {} end
 ns.db.zoneOnly = true; ns.Refresh()
 equal(texts(), "Westfall|[12] Harvest|- Ready for turn-in", "only this zone")
@@ -375,6 +390,11 @@ do -- Search
     -- Quests that aren't in the log
     local done = { [102] = true }
     C_QuestLog.IsQuestFlaggedCompleted = function(id) return done[id] or false end
+    wow.Click(glass); type_("listed")
+    equal(texts(), RETAIL and "" or "Not started|Listed Boars|- Durotar 10.5, 20.5|Listed Crabs|- After Listed Boars|"
+        .. "Listed Either|- After Listed Boars or Listed Crabs|Listed Moved|- Durotar 1.0, 2.0|Listed Some|Listed Wrongly",
+        "Forever has its own list, less other factions, classes and races")
+    wow.Click(glass); equal(ns.QuestData, nil, "which is let go once read")
     local many = {}
     for i = 1, 40 do many[i] = ("accept Errand %02d##%d |goto Durotar 1,2"):format(i, 500 + i) end
     ZGV.registeredguides = { { missing = true }, { rawdata = table.concat({ "step",
@@ -382,7 +402,9 @@ do -- Search
         "\taccept Finished Foes##102\t|goto Nagrand D 1.5,2.5", "\taccept Later Foes##103 |goto Westfall,48.30,74.30 |or",
         "accept Priest Foes##104 |goto Westfall 1,2 |only if Priest", "accept Gated Foes##105 |only if completedq(9)",
         "step", "accept Rogue Foes##106", "|only if not Mage", "step", "accept Troll Foes##107", "|only if Priest or Troll", "step",
-        "talk to him to accept Fake Foes##108", "accept Spare##3 |goto Westfall 1,2" }, "\n") },
+        "talk to him to accept Fake Foes##108", "accept Spare##3 |goto Westfall 1,2",
+        "step", "accept Listed Moved##908 |goto Westfall 3,4", "step", "accept Listed Wrongly##909 |only if Priest",
+        "step", "accept Listed Ours##910 |goto Westfall 5,6" }, "\n") },
         { rawdata = table.concat(many, "\n", 1, 20) .. "\n" .. ("accept "):rep(300000) .. "\n" .. table.concat(many, "\n", 21) } }
     ZGV.Chains = { [103] = { "AND", 101, 102 }, [107] = { "OR", 101, 102 }, [105] = "101" }
     wow.Click(glass); equal(ns.Catalogue.busy, true, "guides are read as a search opens")
@@ -396,14 +418,17 @@ do -- Search
     S:Click(found.quest, "LeftButton"); S:Hover(103); S:Unhover(true); equal(focus, 0, "a click does nothing to it")
     type_("spare"); equal(texts(), "Westfall|[11] Spare|- Oats: 0/1", "one you have is listed once")
     type_("oes orgr"); equal(texts(), "Not started|Hidden Foes|- Orgrimmar 31.8, 37.8", "zones count")
+    type_("listed moved"); equal(texts(), "Not started|Listed Moved|- Westfall 3.0, 4.0", "Zygor's place wins")
+    type_("listed wrongly"); equal(texts(), "", "so does its say on who a quest is for")
+    type_("listed ours"); equal(texts(), "Not started|Listed Ours|- Westfall 5.0, 6.0", "both ways")
     type_("oe"); equal(texts(), "", "two letters are too few")
     type_("errand"); equal(S.rows[1].text.text, "Not started (25 of 40)", "long lists are cut, and say so")
     done[101] = true; type_("later foes"); equal(texts(), "Not started|Later Foes|- Westfall 48.3, 74.3", "nothing left to do first")
     db.searchAll = false; ns.Refresh(); equal(texts(), "", "it's optional"); db.searchAll = true
     wow.Click(glass); equal(texts(), before, "and gone when it shuts")
     local zgv = ZGV; ZGV = nil; ZygorGuidesViewer = nil; db.standalone = true; ns.Refresh()
-    equal(glass.shown, false, "no button without Zygor")
-    ZGV = zgv; db.standalone = false; ns.Refresh(); equal(glass.shown, true, "back with it"); equal(texts(), before, "as it was")
+    equal(glass.shown, true, "Zygor or not")
+    ZGV = zgv; db.standalone = false; ns.Refresh(); equal(texts(), before, "as it was")
 end
 
 local tall = panel.height
