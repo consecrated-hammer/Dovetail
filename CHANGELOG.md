@@ -7,6 +7,12 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Free-standing furniture. No wall required.
+
+- Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Turn on Standalone window under Window in settings, or type `/dt standalone`.
+- It starts where Blizzard's list was. Drag the header to move it, drag the corner to resize it, and lock it once it's straight.
+- In places set to Hide window, your own window steps aside too, and returns when you leave.
+
 ## [1.1.0] - 2026-12-24
 
 You know where the dungeon is. You're standing in it.

@@ -1,10 +1,13 @@
 local addonName, ns = ...
 local HC = ns.HammerCore
 
--- Dovetail: docks a quest list to Zygor's guide window. HammerCore supplies settings, commands and the minimap button.
+-- Dovetail: docks a quest list to Zygor's guide window, or gives it one of its own. HammerCore supplies settings, commands and the minimap button.
 
 ns.DEFAULTS = {
     enabled = true,
+    standalone = false,       -- its own window, with or without Zygor
+    width = 300,              -- standalone only, as is locked
+    locked = false,
     side = "auto",            -- auto | below | above
     gap = 0,
     maxHeight = 320,
@@ -65,8 +68,12 @@ ns.TASKS = C_AddOns and C_AddOns.GetAddOnMetadata
     and C_AddOns.GetAddOnMetadata(addonName, "X-Dovetail-World-Quests") == "1" or false
 
 ns.MIN_HEIGHT, ns.MAX_HEIGHT = 120, 800
+ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
+    { version = "1.2.0", date = "2026-12-27", items = {
+        { title = "Standalone window", text = "Your quest list can have its own window in place of Blizzard's, with Zygor closed or not installed. Turn it on under Window in settings, or type /dt standalone, then drag the header to move it." },
+    } },
     { version = "1.1.0", date = "2026-12-24", items = {
         { title = "Hide Zygor by place", text = "Dungeons, raids and battlegrounds can each collapse the quest list or hide Zygor's window, and it comes back when you leave. Retail also has Mythic, Mythic+, delves and arenas." },
         { title = "Visibility page", text = "Everything about when the list shows or collapses is now on Visibility in settings." },
@@ -150,6 +157,12 @@ function ns.Zygor()
     return zgv, frame
 end
 
+function ns.SetStandalone(on)
+    ns.db.standalone = on
+    ns.Refresh()
+    if on and ns.ready then ns.Setup:Ask() end
+end
+
 function ns.Refresh()
     if ns.Dock and ns.ready then ns.Dock:Check(true) end
 end
@@ -164,6 +177,14 @@ HC.Commands:Add({
         ns.db.show = ns.db.show == "all" and "tracked" or "all"
         ns.Refresh()
         HC.Print(ns.db.show == "all" and "showing all quests" or "showing tracked quests")
+    end,
+})
+
+HC.Commands:Add({
+    name = "standalone", section = "Quests", help = "Switch between Zygor's window and its own",
+    run = function()
+        ns.SetStandalone(not ns.db.standalone)
+        HC.Print(ns.db.standalone and "quest list has its own window" or "quest list joins Zygor's window")
     end,
 })
 

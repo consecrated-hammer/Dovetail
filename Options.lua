@@ -21,13 +21,14 @@ local function questLimit(value)
     return value == 0 and "All" or tostring(value)
 end
 
--- Greys a setting out while the one it relies on is off. Its hint still shows.
-local function needs(panel, key, row, button)
+-- Greys a setting out while the one it relies on is off, or on if off is
+-- given. Its hint still shows.
+local function needs(panel, key, row, button, off)
     local switch, title = rawget(row, "hcCheckbox"), rawget(row, "Title")
     local controls = { switch or rawget(row, "hcSlider") or button, rawget(row, "hcValueBox") }
     if controls[1].SetMotionScriptsWhileDisabled then controls[1]:SetMotionScriptsWhileDisabled(true) end
     local function apply()
-        local on = ns.db[key] and true or false
+        local on = (ns.db[key] and true or false) ~= (off or false)
         if title then title:SetAlpha(on and 1 or 0.4) end
         for _, control in ipairs(controls) do
             control:SetEnabled(on)
@@ -41,6 +42,7 @@ end
 local function reset(panel, y, name, keys)
     local _, nextY = UI.PageReset(panel, y, function()
         for _, key in ipairs(keys) do ns.db[key] = ns.DEFAULTS[key] end
+        if name == "window" then ns.db.spot = nil end
         ns.Refresh()
     end, "Reset " .. name)
     return nextY
@@ -48,15 +50,17 @@ end
 
 -- When things show, on HammerCore's own Visibility page.
 HC.spec.visibility = function(panel, y)
+    local row
     local function place(label, hint, key)
-        y = choice(panel, y, label, hint, key, { "open", "collapse", "hide" }, { "Leave open", "Collapse list", "Hide Zygor" })
+        y = choice(panel, y, label, hint, key, { "open", "collapse", "hide" }, { "Leave open", "Collapse list", "Hide window" })
     end
     _, y = UI.Header(panel, "Quest list", y)
-    y = check(panel, y, "Show quest list", "On Zygor's window.", "enabled")
+    y = check(panel, y, "Show quest list", "On Zygor's window, or its own.", "enabled")
     y = check(panel, y, "Hide Blizzard's quest list", "Only while this one shows.", "hideBlizzard")
-    _, y = UI.Check(panel, "Hide with Zygor", "Off keeps the list up when Zygor's window closes.", y,
+    row, y = UI.Check(panel, "Hide with Zygor", "Off keeps the list up when Zygor's window closes.", y,
         function() return ns.db.zygorHidden == "hide" end,
         function(on) ns.db.zygorHidden = on and "hide" or "stay"; ns.Refresh() end)
+    needs(panel, "standalone", row, nil, true)
     y = check(panel, y, "Hide when empty", "No quests, no window.", "hideEmpty")
     y = check(panel, y, "Collapse in combat", "Opens again afterwards.", "foldCombat")
     _, y = UI.Header(panel, "By place", y)
@@ -69,7 +73,7 @@ HC.spec.visibility = function(panel, y)
     if ns.TASKS then place("Delves and scenarios", "Until you leave.", "inDelve") end
     place("Battlegrounds", "Until you leave.", "inBattleground")
     if ns.TASKS then place("Arenas", "Until you leave.", "inArena") end
-    y = check(panel, y, "Blizzard's list instead", "Where Zygor is hidden.", "blizzardInstead")
+    y = check(panel, y, "Blizzard's list instead", "Where the window is hidden.", "blizzardInstead")
     return reset(panel, y, "visibility", { "enabled", "hideBlizzard", "zygorHidden", "hideEmpty", "foldCombat", "inDungeon", "inMythic",
         "inKeystone", "inRaid", "inDelve", "inBattleground", "inArena", "blizzardInstead" })
 end
@@ -209,12 +213,21 @@ HC.Settings:NewPage({ name = "Quests", description = "What the list shows and ho
 } })
 
 HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits, and its size." }, function(panel, y)
+    local row, button
+    _, y = UI.Header(panel, "Standalone", y)
+    _, y = UI.Check(panel, "Standalone window", "Its own window, with or without Zygor.", y, get("standalone"), ns.SetStandalone)
+    y, row = slider(panel, y, "Width", "In pixels. Needs Standalone window.", "width", ns.MIN_WIDTH, ns.MAX_WIDTH, 10)
+    needs(panel, "standalone", row)
+    y, row = check(panel, y, "Lock position", "Off lets you drag it by the header.", "locked")
+    needs(panel, "standalone", row)
     _, y = UI.Header(panel, "Position and size", y)
-    y = choice(panel, y, "Position", "Auto swaps sides when there's no room.", "side",
+    y, row, button = choice(panel, y, "Position", "Auto swaps sides when there's no room.", "side",
         { "auto", "below", "above" }, { "Auto", "Below", "Above" })
-    y = slider(panel, y, "Gap", "Space between the two windows.", "gap", 0, 20, 1)
+    needs(panel, "standalone", row, button, true)
+    y, row = slider(panel, y, "Gap", "Space between the two windows.", "gap", 0, 20, 1)
+    needs(panel, "standalone", row, nil, true)
     y = slider(panel, y, "Height", "The tallest it gets, in pixels.", "maxHeight", ns.MIN_HEIGHT, ns.MAX_HEIGHT, 10)
     y = check(panel, y, "Fit to quests", "Grows and shrinks, up to Height.", "fitHeight")
     y = check(panel, y, "Drag to resize", "Drag the outer edge, or the corner for width too.", "dragHeight")
-    return reset(panel, y, "window", { "side", "gap", "maxHeight", "fitHeight", "dragHeight" })
+    return reset(panel, y, "window", { "standalone", "width", "locked", "side", "gap", "maxHeight", "fitHeight", "dragHeight" })
 end)

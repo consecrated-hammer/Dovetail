@@ -756,6 +756,54 @@ SlashCmdList.DOVETAIL("toggle")
 ZGV.Frame = nil; tick()
 equal(QuestObjectiveTracker.alpha, 1, "no Zygor window, no interference")
 
+-- Standalone: its own window, with no Zygor at all
+do
+    local zgv, get = ZGV, GetCursorPosition
+    local x, y, left, top, moves = 100, 500, 1500, 800, 0
+    ZGV = nil
+    GetCursorPosition = function() return x, y end
+    panel.GetLeft, panel.GetTop = function() return left end, function() return top end
+    panel.StartMoving = function() moves = moves + 1 end
+    panel.StopMovingOrSizing, panel.SetUserPlaced = function() end, function() end
+    local function drag(name) panel.header.scripts[name](panel.header, "LeftButton") end
+    tick(); equal(panel.shown, false, "off, it stays out of the way without Zygor")
+    SlashCmdList.DOVETAIL("standalone")
+    equal(panel.shown, true, "on, it needs no Zygor"); equal(panel.parent, UIParent, "in its own window")
+    equal(QuestObjectiveTracker.alpha, 0, "in place of Blizzard's quests")
+    equal(panel.width, 300, "at its own width"); equal(S.side, "below", "growing down")
+    equal(chips[3].shown, false, "no guide filter without Zygor")
+    ns.db.guideOnly = true; ns.Refresh(); assert(S.used > 0, "and an old one can't empty the list"); ns.db.guideOnly = false
+    tick(); builds = 0; tick(); equal(builds, 0, "idle ticks do no work")
+
+    drag("OnDragStart"); equal(moves, 1, "the header moves it")
+    left, top = 200, 700
+    panel.ClearAllPoints = function() error("re-anchored under the pointer") end
+    tick(); panel.ClearAllPoints = nil
+    drag("OnDragStop"); flush()
+    equal(ns.db.spot.x, 200, "its place is kept"); equal(ns.db.spot.y, 700 - 1080, "from the top")
+    equal(select(4, panel:GetPoint()), 200, "and used"); equal(S.room, 700, "with the room under it")
+    ns.db.locked = true; drag("OnDragStart"); equal(moves, 1, "unless it's locked"); ns.db.locked = false
+
+    corner.scripts.OnMouseDown(corner, "LeftButton"); x = 180; corner.scripts.OnUpdate(corner)
+    equal(ns.db.width, 380, "the corner widens it"); equal(panel.width, 380, "as you drag")
+    x = 5000; corner.scripts.OnUpdate(corner); equal(ns.db.width, ns.MAX_WIDTH, "to a limit")
+    corner.scripts.OnMouseUp(corner); equal(S.widening, nil, "letting go stops it"); flush()
+
+    kind, ns.db.inRaid = "raid", "hide"; tick()
+    equal(panel.shown, false, "a place can hide it"); equal(QuestObjectiveTracker.alpha, 0, "and Blizzard's quests")
+    ns.db.blizzardInstead = true; tick(); equal(QuestObjectiveTracker.alpha, 1, "or bring those back")
+    kind, ns.db.inRaid, ns.db.blizzardInstead = "none", "open", false; tick()
+    equal(panel.shown, true, "it's back outside")
+
+    ZGV = zgv; ZGV.Frame = zygorFrame(); tick()
+    equal(panel.parent, UIParent, "an open Zygor window is left alone")
+    ZGV.Frame:Hide(); tick(); equal(panel.shown, true, "and so is a closed one")
+    ZGV.Frame:Show(); SlashCmdList.DOVETAIL("standalone")
+    equal(panel.parent, ZGV.Frame, "off, it docks again"); equal(chips[3].shown, true, "with the guide filter")
+    panel.GetLeft, panel.GetTop, GetCursorPosition = nil, nil, get
+    ns.db.width, ns.db.spot = 300, nil
+end
+
 -- Ellesmere's tracker: asked once, and only when it's running
 local on, state, saved, reloads = false, 2, 0, 0
 Enum = Enum or {}; Enum.AddOnEnableState = { None = 0, Some = 1, All = 2 }
@@ -814,6 +862,12 @@ with.scripts.OnClick(with); equal(ns.db.zygorHidden, "stay", "off keeps the list
 with.scripts.OnClick(with); equal(ns.db.zygorHidden, "hide", "on hides it")
 equal(Settings.pages.Visibility.bodies.Visibility.hcRows["Mythic+"] ~= nil, ns.TASKS, "Mythic+ is offered on Retail only")
 assert(setting("Visibility", "Visibility", "Raids"), "raids on both")
+for _, on in ipairs({ true, false }) do
+    ns.db.standalone = on; Settings:Select("Window")
+    equal(setting("Window", "Window", "Width").hcSlider.enabled, on, "width is for its own window")
+    equal(setting("Window", "Window", "Lock position").hcCheckbox.enabled, on, "so is the lock")
+    equal(setting("Window", "Window", "Gap").hcSlider.enabled, not on, "the gap is for Zygor's")
+end
 for _, case in ipairs({ { "groupByZone", "Quests", "List", "Current zone first", "hcCheckbox" },
     { "attention", "Quests", "List", "Only needs attention", "hcCheckbox" },
     { "icons", "Quests", "Display", "Icon size", "hcSlider" },

@@ -338,7 +338,7 @@ local function trim(list, here)
         if db.attention and db.attentionOnly then return false end
         if quest.task then return db[quest.task == "world" and "worldQuests" or "bonusObjectives"] end
         if quest.pinned or quest.guide or quest.id == focus then return true end
-        if db.guideOnly or quest.daily and not db.dailies or quest.weekly and not db.weeklies then return false end
+        if db.guideOnly and ns.Zygor() or quest.daily and not db.dailies or quest.weekly and not db.weeklies then return false end
         if near and not (quest.zone == here or near[quest.id]) then return false end
         return not (db.hideLow and C_QuestLog.IsQuestTrivial and C_QuestLog.IsQuestTrivial(quest.id))
     end

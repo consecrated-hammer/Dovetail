@@ -2,8 +2,8 @@ local _, ns = ...
 local HC = ns.HammerCore
 
 -- The list itself. It is a child of Zygor's window, so it shares that window's
--- scale, fade and visibility. It holds no protected frames and can therefore
--- move, fold and resize in combat.
+-- scale, fade and visibility, or has a place of its own when standalone. It
+-- holds no protected frames and can therefore move, fold and resize in combat.
 
 local Dock = { rows = {}, used = 0, offset = 0 }
 ns.Dock = Dock
@@ -69,7 +69,7 @@ local FILTERS = {
         get = function() return ns.db.show == "tracked" end,
         flip = function() ns.db.show = ns.db.show == "tracked" and "all" or "tracked" end },
     { text = "Zone", hint = "Only quests in this zone", key = "zoneOnly" },
-    { text = "Guide", hint = "Only quests in Zygor's current step", key = "guideOnly" },
+    { text = "Guide", hint = "Only quests in Zygor's current step", key = "guideOnly", zygor = true },
     { text = "No grey", hint = "Hide low-level quests", key = "hideLow" },
     { text = "Nearest", hint = "Nearest quests first", right = true,
         get = function() return ns.db.sort == "distance" end,
@@ -197,7 +197,10 @@ function Dock:PaintBar()
     end
     local full = false
     for _, chip in ipairs(chips) do
-        if not chip.filter.right then
+        if chip.filter.zygor and not ns.Zygor() then
+            chip.pushed = false
+            chip:Hide()
+        elseif not chip.filter.right then
             full = full or x + chip.width + 2 + more.width > edge
             chip.pushed = full
             chip:SetPoint("LEFT", x, 0)
@@ -212,6 +215,7 @@ end
 local function build(parent)
     local panel = CreateFrame("Frame", "DovetailFrame", parent)
     panel:SetClampedToScreen(true)
+    panel:SetMovable(true)
     panel:EnableMouse(true)
     panel:Hide()
 
@@ -286,6 +290,10 @@ local function build(parent)
     header:SetScript("OnClick", function(_, mouse)
         if mouse == "RightButton" then Dock:HeaderMenu() else Dock:Fold("all") end
     end)
+    header:RegisterForDrag("LeftButton")
+    header:SetScript("OnDragStart", function() Dock:StartMove() end)
+    header:SetScript("OnDragStop", function() Dock:StopMove() end)
+    header:SetScript("OnHide", function() Dock:StopMove() end)
     header:SetScript("OnEnter", function(self)
         self.label:SetTextColor(unpack(skin("Accent")))
         if not ns.db.tooltips then return end
@@ -296,6 +304,7 @@ local function build(parent)
         GameTooltip:AddLine(("%d ready to hand in"):format(Quests.done or 0), 1, 0.82, 0)
         GameTooltip:AddLine(("%d shown"):format(Quests.count), 0.8, 0.8, 0.8)
         if hidden > 0 then GameTooltip:AddLine(("%d hidden by filters"):format(hidden), 0.6, 0.6, 0.6) end
+        if ns.db.standalone and not ns.db.locked then GameTooltip:AddLine("Drag to move", 0.5, 0.5, 0.5) end
         GameTooltip:Show()
     end)
     header:SetScript("OnLeave", function(self) self.label:SetTextColor(1, 1, 1); GameTooltip:Hide() end)
@@ -917,7 +926,68 @@ function Dock:PickSide(below, above)
     return current
 end
 
+-- ── Standalone ────────────────────────────────────────────────────────────
+
+-- Where its top left corner is, down and across from the screen's. Until it's
+-- moved it takes the place of Blizzard's list, lined up on the right.
+local function spot()
+    local at = ns.db.spot
+    if type(at) == "table" and type(at.x) == "number" and type(at.y) == "number" then return at.x, at.y end
+    local wide, high = UIParent:GetWidth(), UIParent:GetHeight()
+    local tracker = _G.ObjectiveTrackerFrame
+    local right, top = tracker and tracker:GetRight(), tracker and tracker:GetTop()
+    if right and top then
+        local scale = tracker:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        right, top = right * scale, top * scale
+    end
+    if not right or not top or right > wide or right < ns.db.width or top > high or top < ns.MIN_HEIGHT then
+        right, top = wide - 90, high - 260
+    end
+    return right - ns.db.width, top - high
+end
+
+function Dock:Stand()
+    local panel = self.panel
+    if panel:GetParent() ~= UIParent then panel:SetParent(UIParent) end
+    panel:SetScale(1)
+    panel:SetFrameStrata("LOW")
+    panel:SetFrameLevel(5)
+    panel.tuck:SetFrameLevel(4)
+    self.side, self.standing, self.width = "below", true, ns.db.width
+    local x, y = spot()
+    self.room = UIParent:GetHeight() + y
+    -- The pointer has it: anchoring it now would pull it away.
+    if self.moving then return true end
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
+    panel:SetWidth(self.width)
+    return true
+end
+
+function Dock:KeepSpot()
+    local left, top = self.panel:GetLeft(), self.panel:GetTop()
+    if left and top then ns.db.spot = { x = left, y = top - UIParent:GetHeight() } end
+end
+
+function Dock:StartMove()
+    if not ns.db.standalone or ns.db.locked then return end
+    self.moving = true
+    self:Unhover(true)
+    self.panel:StartMoving()
+end
+
+function Dock:StopMove()
+    if not self.moving then return end
+    self.moving = nil
+    self.panel:StopMovingOrSizing()
+    -- Its place is saved here, not in the client's layout cache.
+    self.panel:SetUserPlaced(false)
+    self:KeepSpot()
+    self:Queue()
+end
+
 function Dock:Dock(frame)
+    if ns.db.standalone then return self:Stand() end
     local panel = self.panel
     local below, above = space(frame)
     if not below then return false end
@@ -992,6 +1062,10 @@ end
 
 -- Whether a place is what's keeping the window away.
 function Dock:AutoHidden()
+    if ns.db.standalone then
+        local place = self:Place()
+        return place and ns.db[place] == "hide" or false
+    end
     local _, frame = ns.Zygor()
     return self.hiding and frame and not frame:IsShown() and true or false
 end
@@ -1043,6 +1117,12 @@ end
 -- The width is Zygor's, so the corner starts and ends a resize exactly as that
 -- window's own handle does, and respects its lock and limits.
 function Dock:StartWidth()
+    if ns.db.standalone then
+        -- From here on it grows to the right, wherever it was lined up.
+        self:KeepSpot()
+        self.widening = { from = (GetCursorPosition()), width = self.width }
+        return
+    end
     local zgv, frame = ns.Zygor()
     local profile = zgv and zgv.db and zgv.db.profile
     if not frame or not frame.StartSizing or not frame:IsVisible() then return end
@@ -1052,6 +1132,7 @@ function Dock:StartWidth()
 end
 
 function Dock:StopWidth()
+    self.widening = nil
     local frame = self.sizing
     if not frame then return end
     self.sizing = nil
@@ -1067,8 +1148,17 @@ end
 function Dock:Drag()
     local grip = self.panel.grip
     if not grip.from then return end
-    if self.sizing and math.abs(self.sizing:GetWidth() - self.width) > 0.5 then
-        self.width = self.sizing:GetWidth()
+    local width = self.sizing and self.sizing:GetWidth() or self.width
+    if self.widening then
+        width = self.widening.width + (GetCursorPosition() - self.widening.from) / self.panel:GetEffectiveScale()
+        width = math.floor(math.max(ns.MIN_WIDTH, math.min(ns.MAX_WIDTH, width)) + 0.5)
+    end
+    if math.abs(width - self.width) > 0.5 then
+        self.width = width
+        if self.widening then
+            ns.db.width = width
+            self:Stand()
+        end
         self:Layout(ns.Quests.list)
         self:Fit(false)
         if ns.db.filterBar then self:PaintBar() end
@@ -1089,7 +1179,7 @@ end
 function Dock:Render()
     self.queued = false
     local _, frame = ns.Zygor()
-    if not self.active or not frame then return end
+    if not self.active or not (frame or ns.db.standalone) then return end
     local quests = ns.Quests:Build()
     local panel = self.panel
     local total = ns.Quests.total
@@ -1155,15 +1245,19 @@ function Dock:Check(force)
     self:AutoHide()
     local _, frame = ns.Zygor()
     local shown = frame and frame:IsVisible() and true or false
-    local active = ns.db.enabled and frame and (shown or ns.db.zygorHidden == "stay") and true or false
-    if frame and not self.panel then build(frame) end
+    local alone = ns.db.standalone
+    local up = frame and (shown or ns.db.zygorHidden == "stay")
+    if alone then up = not self:AutoHidden() end
+    local active = ns.db.enabled and up and true or false
+    if not self.panel and (alone or frame) then build(alone and UIParent or frame) end
+    if self.moving and not alone then self:StopMove() end
     if active ~= self.active then
         self.active = active
         force = true
         if not active and self.panel then self.panel:Hide(); self:Clear() end
     end
     self:CheckLog()
-    -- Hiding Zygor is for a clear screen, so Blizzard's quests stay away too.
+    -- Hiding the window is for a clear screen, so Blizzard's quests stay away too.
     ns.Others:Update(active or ns.db.enabled and not ns.db.blizzardInstead and self:AutoHidden())
     if not active then
         -- Buttons that couldn't be hidden during a fight.
@@ -1175,8 +1269,10 @@ function Dock:Check(force)
     local needs, urgent = ns.Quests:Attention()
     local seen = self.seen or {}
     self.seen = seen
-    local values = { frame, shown, frame:GetBottom() or 0, frame:GetTop() or 0, frame:GetLeft() or 0,
-        frame:GetWidth(), frame:GetEffectiveScale(), opacity(), textSize(), self:FoldReason() or "",
+    -- Standalone, its bottom edge is its own doing and says nothing new.
+    local at = alone and self.panel or frame
+    local values = { at, alone or shown, not alone and at:GetBottom() or 0, at:GetTop() or 0, at:GetLeft() or 0,
+        at:GetWidth(), at:GetEffectiveScale(), opacity(), textSize(), self:FoldReason() or "",
         select(2, ns.Quests:Guide()), urgent, ns.Quests:TaskKey() }
     for i, value in ipairs(values) do
         local old = seen[i]
@@ -1214,7 +1310,7 @@ end
 
 function Dock:HeaderMenu()
     local function show(value) return function() ns.db.show = value; ns.Refresh() end end
-    HC.Menu:Open({
+    local items = {
         { text = "Quests", title = true },
         { text = "Tracked quests", checked = ns.db.show == "tracked", func = show("tracked") },
         { text = "All quests", checked = ns.db.show == "all", func = show("all") },
@@ -1224,8 +1320,15 @@ function Dock:HeaderMenu()
         { text = "Blizzard's list too", checked = not ns.db.hideBlizzard,
             func = function() ns.db.hideBlizzard = not ns.db.hideBlizzard; ns.Refresh() end },
         { separator = true },
-        { text = "Settings", func = function() HC.Settings:Show() end },
-    })
+        { text = "Standalone window", checked = ns.db.standalone, func = function() ns.SetStandalone(not ns.db.standalone) end },
+    }
+    if ns.db.standalone then
+        items[#items + 1] = { text = "Lock position", checked = ns.db.locked, func = function() ns.db.locked = not ns.db.locked end }
+        items[#items + 1] = { text = "Reset position", func = function() ns.db.spot = nil; ns.Refresh() end }
+    end
+    items[#items + 1] = { separator = true }
+    items[#items + 1] = { text = "Settings", func = function() HC.Settings:Show() end }
+    HC.Menu:Open(items)
 end
 
 function Dock:QuestMenu(quest)
