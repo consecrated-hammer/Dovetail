@@ -16,6 +16,8 @@ for line in io.lines(TOC) do
 end
 local RETAIL = TOC == NAME .. ".toc"
 wow.Install({ [NAME] = meta })
+-- Retail's run has typed tooltip lines, and Forever's checks it copes without.
+if RETAIL then Enum = Enum or {}; Enum.TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 } end
 
 -- ── A client with a quest log, Zygor and Blizzard's tracker ──
 local combat, inGroup, focus, abandoned = false, false, 0, nil
@@ -1294,6 +1296,101 @@ do
     hover("[5] Wolves"); assert(not shown():find("Friend", 1, true), "never a secret one"); issecretvalue = nil
     C_TooltipInfo.GetQuestPartyProgress = function() end; hover("[5] Wolves"); assert(not shown():find("Party", 1, true), "nothing to say, nothing said")
     ns.Clicks.button.IsMouseOver = nil; S:Unhover(true); inGroup, GameTooltip.AddLine, C_TooltipInfo = false, add, nil
+
+    -- The party's progress in the list
+    do
+        local Party, two = ns.Party, string.char(194, 183)
+        local people, onQuest, said, raid = {}, {}, {}, false
+        local realName, realClass, oldWatches, oldFold = UnitName, UnitClass, watches, ns.db.collapseObjectives
+        UnitExists = function(unit) return people[tonumber(unit:match("^party(%d)$"))] ~= nil end
+        UnitName = function(unit) local p = people[tonumber((unit or ""):match("^party(%d)$"))]; if p then return p[1], p[3] end return realName(unit) end
+        UnitClass = function(unit) local p = people[tonumber((unit or ""):match("^party(%d)$"))]; if p then return p[2], p[2] end return realClass(unit) end
+        IsInRaid = function() return raid end
+        RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.5, b = 0, colorStr = "ffff8000" }, MAGE = { r = 0, g = 0.8, b = 1, colorStr = "ff00ccff" } }
+        C_QuestLog.IsUnitOnQuest = function(unit, id) local p = people[tonumber(unit:match("%d"))]; return onQuest[id] and onQuest[id][p[1]] or false end
+        C_TooltipInfo = { GetQuestPartyProgress = function(id, bare, others)
+            assert(bare and others, "only the others, without the title")
+            return said[id] and { lines = said[id] }
+        end }
+        -- What each person's part of the tooltip looks like.
+        local function has(id, name, ...)
+            onQuest[id], said[id] = onQuest[id] or {}, said[id] or {}
+            onQuest[id][name:match("^[^-]+")] = true
+            table.insert(said[id], { leftText = name, type = RETAIL and 18 or nil })
+            for _, text in ipairs({ ... }) do table.insert(said[id], { leftText = "- " .. text, type = RETAIL and 8 or nil }) end
+        end
+        local function reset(...) people, onQuest, said = { ... }, {}, {} end
+        local function read() Party:Changed(); for _ = 1, 6 do tick() end S:Render() end
+        local function strip() return (texts():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        local function sees(text, label) assert(strip():find(text, 1, true), label .. ": " .. strip()) end
+        local function misses(text, label) assert(not strip():find(text, 1, true), label .. ": " .. strip()) end
+        local function dots(text)
+            local out, r = {}, row(text)
+            for i, dot in ipairs(r.dots) do out[i] = not dot.shown and "" or dot.alpha3 == 0.3 and "grey" or dot.texture:find("Ring", 1, true) and "ring" or "full" end
+            return table.concat(out, " ")
+        end
+        local wide, acquired = 0, getmetatable(S.rows[1].text).__index
+        getmetatable(S.rows[1].text).__index = function(t, k) if k == "GetUnboundedStringWidth" then return function() return wide end end return acquired(t, k) end
+        for _, r in ipairs(S.rows) do for _, dot in ipairs(r.dots) do dot.SetVertexColor = function(self, _, _, _, a) self.alpha3 = a end end end
+        watches = { 1, 2 }; ns.db.collapseObjectives = false
+        local A, B, C, D = { "Ann", "DRUID" }, { "Bo", "MAGE", "Far" }, { "Cy", "MAGE" }, { "Di", "DRUID" }
+
+        reset(A); has(1, "Ann", "Wolves slain: 1/8", "Report"); S:Render()
+        equal(dots("[5] Wolves"), "   ", "alone, no dots"); misses("Ann", "or names")
+        inGroup = true; read()
+        equal(dots("[5] Wolves"), "ring   ", "one other, still going"); equal(dots("[12] Harvest"), "   ", "none where nobody has it")
+        sees("- Wolves slain: 3/8|Ann 1/8|- Report", "one line, under its objective")
+        raid = true; tick(); S:Render(); misses("Ann", "not in raids"); equal(next(Party.cache), nil, "which forgets it all"); raid = false
+
+        -- Two behind, then a window too narrow for both
+        reset(A, B); has(1, "Ann", "Wolves slain: 4/8", "Report"); has(1, "Bo-Far", "Wolves slain: 2/8", "Report"); read()
+        sees("Bo 2/8 " .. two .. " Ann 4/8|", "two, furthest behind first")
+        wide = 9999
+        S:Render(); sees("2 behind " .. two .. " lowest Bo 2/8|", "or a count when they don't fit")
+        wide = 0
+
+        -- Done, not on it, and the same places throughout
+        reset(A, B, C); has(1, "Bo-Far", "Wolves slain: 8/8", "Report: 1/1"); has(1, "Cy", "Wolves slain: 5/8", "Report: 0/1"); read()
+        equal(dots("[5] Wolves"), "grey full ring ", "a place each, in party order")
+
+        reset(A); has(1, "Ann", "Wolves slain: 8/8", "Report"); read(); equal(dots("[5] Wolves"), "ring   ", "no count, so not assumed done")
+        said[1][3].leftColor = { r = 0.5, g = 0.5, b = 0.5 }; read(); equal(dots("[5] Wolves"), "full   ", "until the game greys it out")
+
+        -- Four others: Automatic picks its quests
+        reset(A, B, C, D); for i, name in ipairs({ "Ann", "Bo-Far", "Cy", "Di" }) do has(1, name, "Wolves slain: " .. i .. "/8") end
+        focus, Party.latest = 0, nil; read(); misses("behind", "a full party keeps to its dots"); equal(dots("[5] Wolves"), "ring ring ring ring", "all four")
+        focus = 1; S:Render(); sees("4 behind " .. two .. " lowest Ann 1/8|", "but not for the focused quest"); focus = 0
+        local wolves = select(2, find(1)).objectives[1]
+        wolves.numFulfilled = 4; S:Render(); sees("4 behind", "or the one just progressed"); wolves.numFulfilled = 3; Party.latest = nil
+        ns.db.partyProgress = "always"; S:Render(); sees("4 behind", "always means always")
+        for _, mode in ipairs({ "tooltip", "off" }) do ns.db.partyProgress = mode; S:Render(); misses("behind", mode) end
+        ns.db.partyProgress = "auto"; ns.db.partyDots = false; S:Render(); equal(dots("[5] Wolves"), "   ", "dots are optional"); ns.db.partyDots = true
+
+        -- Waiting on
+        reset(A, B); has(2, "Ann", "Oats: 1/6"); has(2, "Bo-Far", "Oats: 6/6"); read()
+        sees("- Ready for turn-in|Waiting on Ann", "says who isn't done"); equal(dots("[12] Harvest"), "ring full  ", "beside the dots")
+        said[2] = nil; onQuest[2] = nil; has(2, "Ann", "Oats: 1/6"); has(2, "Bo-Far", "Oats: 2/6"); read(); sees("Waiting on 2", "or how many")
+        ns.db.partyWaiting = false; S:Render(); misses("Waiting", "optional"); ns.db.partyWaiting = true
+
+        -- A fight that hides the numbers, one way or another
+        reset(A); has(1, "Ann", "Wolves slain: 1/8", "Report"); read()
+        issecretvalue = function(text) return type(text) == "string" and text:find("1/8", 1, true) ~= nil end
+        read(); sees("Ann 1/8", "the last known numbers stay"); equal(Party.cache[1].people.Ann.stale, true, "marked as old")
+        issecretvalue = function(text) return text == "Ann" end; read(); sees("Ann 1/8", "even if names are hidden")
+        issecretvalue = nil; said[1] = nil; read(); sees("Ann 1/8", "or there's nothing at all")
+        S.events.scripts.OnEvent(S.events, "GROUP_ROSTER_UPDATE"); S:Render(); sees("Ann 1/8", "or someone else drops out")
+        has(1, "Ann", "Wolves slain: 2/8"); read(); sees("Ann 2/8", "until there's news"); equal(Party.cache[1].people.Ann.stale, nil, "which is current")
+
+        -- An unreadable name can't hand its numbers to the person before
+        reset(A, B); has(1, "Ann", "Wolves slain: 7/8"); has(1, "Hidden", "Wolves slain: 1/8")
+        issecretvalue = function(text) return text == "Hidden" end; read(); misses("Ann 1/8", "never the wrong person"); misses("Bo 1/8", "nor another"); issecretvalue = nil
+
+        inGroup = false; tick(); S:Render(); misses("Ann", "gone with the party"); equal(next(Party.cache), nil, "and forgotten")
+        UnitName, UnitClass, watches, ns.db.collapseObjectives = realName, realClass, oldWatches, oldFold
+        getmetatable(S.rows[1].text).__index = acquired
+        C_TooltipInfo, IsInRaid, RAID_CLASS_COLORS, C_QuestLog.IsUnitOnQuest = nil, nil, nil, nil
+        S:Render()
+    end
 
     -- Wowhead
     local Menu, old, opened = ns.HammerCore.Menu, ns.HammerCore.Menu.Open, nil

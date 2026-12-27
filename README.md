@@ -31,6 +31,7 @@ from the list wait until the fight ends.
 | File | Job |
 | --- | --- |
 | `Quests.lua` | Reads and sorts the quest log, and does the quest actions |
+| `Party.lua` | How the rest of a party is getting on, read from the game's own tooltip |
 | `Catalogue.lua` | Finds quests that aren't in the log, for search |
 | `QuestData_Camelot.lua` | The Forever quest list, built by `tools/build_quests.py`; Retail skips it |
 | `Dock.lua` | The window: docking, rows, folding, menus, hiding Zygor by place |
@@ -39,6 +40,17 @@ from the list wait until the fight ends.
 | `Others.lua` | Hides and restores Blizzard's list |
 | `Options.lua` | Settings pages |
 | `Setup.lua` | The one-time question about Ellesmere's tracker |
+
+## Party progress
+
+Nobody else needs Dovetail: WoW says who has each quest, and its own party
+tooltip has their counts. `Party.lua` reads one quest every 0.2 seconds, or five
+when someone's log changes, so a long list never costs one big frame. If WoW
+hides the numbers, the last known ones stay, dimmed. Parties only, not raids.
+
+- **Party dots:** one per person in party order. A ring is on it, full is done, faint grey doesn't have it.
+- **Party progress:** one line per objective. Automatic shows it on every quest with up to two others, and on the focused or last progressed quest with more.
+- **Waiting on:** who still has some to go once you're done.
 
 World quests and bonus objectives are Retail only, switched on by
 `X-Dovetail-World-Quests` in `Dovetail.toc`. Blizzard's bonus section also holds

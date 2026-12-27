@@ -63,6 +63,9 @@ local function quests(add)
     local focus = Quests:Focused()
     add("Focused: " .. (focus and focus ~= 0 and tostring(focus) or "none"))
     local _, guide = Quests:Guide()
+    local people, with = #(ns.Party.roster or {}), 0
+    for _, known in pairs(ns.Party.cache) do if known.any then with = with + 1 end end
+    add(("Party: %s, %d others, on %d of these quests"):format(yes(ns.Party:On()), people, with))
     add("Guide step quests: " .. (guide ~= "" and guide or "none"))
     for index = 1, math.min(#list, QUEST_LINES) do
         local quest, flags = list[index], {}

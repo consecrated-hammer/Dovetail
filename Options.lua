@@ -189,12 +189,17 @@ local function displayTab(panel, y)
             { "soon", "always", "never" }, { "Last 15 minutes", "Always", "Never" })
         needs(panel, "worldQuests", row, button)
     end
+    _, y = UI.Header(panel, "Party", y)
+    y = check(panel, y, "Party dots", "A dot each, filled once they're done.", "partyDots")
+    y = choice(panel, y, "Party progress", "Who's behind. Automatic trims it in bigger parties.", "partyProgress",
+        { "auto", "always", "tooltip", "off" }, { "Automatic", "Always", "Tooltip only", "Off" })
+    y = check(panel, y, "Waiting on", "Who isn't done when you are.", "partyWaiting")
     _, y = UI.Header(panel, "Icons", y)
     y = check(panel, y, "Quest icons", "Click one to focus its quest.", "icons")
     y, row = slider(panel, y, "Icon size", "20 matches Blizzard's list. Needs Quest icons.", "iconSize", 12, 32, 1)
     needs(panel, "icons", row)
     return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "showDistance", "guideMark", "collapseObjectives", "openStarted", "hideFinished",
-        "progressColour", "progressBars", "completeFlash", "completeSound", "worldTime", "icons", "iconSize" })
+        "progressColour", "progressBars", "completeFlash", "completeSound", "worldTime", "partyDots", "partyProgress", "partyWaiting", "icons", "iconSize" })
 end
 
 local function controlsTab(panel, y)
@@ -208,8 +213,6 @@ local function controlsTab(panel, y)
     y = check(panel, y, "Tooltips", "Details on hover.", "tooltips")
     y, row = check(panel, y, "Rewards in tooltips", "Gold, XP and items. Needs Tooltips.", "tooltipRewards")
     needs(panel, "tooltips", row)
-    y, row = check(panel, y, "Party in tooltips", "Your party's progress. Needs Tooltips.", "tooltipParty")
-    needs(panel, "tooltips", row)
     _, y = UI.Header(panel, "Quest items", y)
     y = check(panel, y, "Item buttons", "Usable quest items beside the list.", "items")
     y, row, button = choice(panel, y, "Item side", "Which side of the list they sit on. Needs Item buttons.", "itemSide",
@@ -217,7 +220,7 @@ local function controlsTab(panel, y)
     needs(panel, "items", row, button)
     y, row = slider(panel, y, "Item size", "Needs Item buttons.", "itemSize", 16, 48, 1)
     needs(panel, "items", row)
-    return reset(panel, y, "controls", { "leftClick", "rightClick", "wowhead", "tooltips", "tooltipRewards", "tooltipParty", "items", "itemSide", "itemSize", "hideClick" })
+    return reset(panel, y, "controls", { "leftClick", "rightClick", "wowhead", "tooltips", "tooltipRewards", "items", "itemSide", "itemSize", "hideClick" })
 end
 
 -- Hidden quests, each with a button to bring it back.

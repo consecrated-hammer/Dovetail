@@ -568,7 +568,7 @@ local function tooltip(quest)
             GameTooltip:AddLine("- " .. obj.text, c[1], c[2], c[3], true)
         end
     end
-    if ns.db.tooltipParty then partyLines(quest) end
+    if ns.db.partyProgress ~= "off" then partyLines(quest) end
     if ns.db.tooltipRewards then rewardLines(quest) end
     if quest.task and not quest.opens or quest.found and ns.db.wowhead then
         GameTooltip:AddLine("Right-click for options", 0.5, 0.5, 0.5)
@@ -864,6 +864,8 @@ local function acquire()
         row.yards:SetJustifyH("RIGHT")
         row.yards:SetWordWrap(false)
         row.yards:SetTextColor(0.6, 0.6, 0.6)
+        row.dots = {}
+        for i = 1, 4 do row.dots[i] = texture(row, "ARTWORK", MEDIA .. "Dot") end
         row.fold = CreateFrame("Button", nil, row)
         row.fold:SetSize(16, 16)
         row.fold:SetPoint("TOPRIGHT", -4, 0)
@@ -896,13 +898,18 @@ local function acquire()
     row.fill:Hide()
     row.yards:Hide()
     row.fold:Hide()
+    row.text:SetWordWrap(true)
+    row.text:SetAlpha(1)
+    for _, dot in ipairs(row.dots) do dot:Hide() end
     return row
 end
 
 -- icon: the size of the quest icon this row has to fit, if it has one.
 -- yards: whether it has a distance. Its space never changes, so a title doesn't
 -- rewrap as the player walks.
-local function place(row, text, indent, y, size, bold, foldable, folded, icon, yards)
+-- dots: how many party dots to leave room for.
+local DOT, STEP = 7, 9
+local function place(row, text, indent, y, size, bold, foldable, folded, icon, yards, dots)
     local width = Dock.width
     local top, right = -math.max(2, icon and math.floor((icon + 4 - size) / 2) or 0), foldable and 24 or PAD
     setFont(row.text, size, bold)
@@ -916,6 +923,14 @@ local function place(row, text, indent, y, size, bold, foldable, folded, icon, y
         row.yards:SetWidth(size * 4)
         row.yards:Show()
         right = right + size * 4 + 4
+    end
+    if dots then
+        right = math.max(right, 24)
+        for i = 1, dots do
+            row.dots[i]:ClearAllPoints()
+            row.dots[i]:SetPoint("TOPRIGHT", -right - (dots - i) * STEP, top - math.max(0, math.floor((size - DOT) / 2)) - 1)
+        end
+        right = right + dots * STEP + 3
     end
     row.text:SetWidth(math.max(20, width - indent - right))
     row.text:SetText(text)
@@ -974,6 +989,40 @@ local function addBar(row, obj, indent, y)
     row.height = row.height + BARLINE + 2
     row:SetHeight(row.height)
     return y + BARLINE + 2
+end
+
+local function markGuide(row, quest)
+    if not (quest.guide and ns.db.guideMark) then return end
+    local c = skin("Accent")
+    row.guide:SetVertexColor(c[1], c[2], c[3], 0.14)
+    row.guide:Show()
+end
+
+-- One per person in party order: filled when they're done, a ring while they're
+-- on it, and faint grey if they don't have it.
+local function paintDots(row, known)
+    for i, person in ipairs(known.list) do
+        local dot = row.dots[i]
+        local c = person.on and person.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[person.class]
+        dot:SetTexture(MEDIA .. (person.on and not person.ready and "Ring" or "Dot"))
+        dot:SetSize(DOT, DOT)
+        dot:SetVertexColor(c and c.r or 0.6, c and c.g or 0.6, c and c.b or 0.6, not person.on and 0.3 or person.stale and 0.55 or 1)
+        dot:Show()
+    end
+end
+
+-- One line about the party, never wrapped. Shorter is for when it doesn't fit.
+local function partyRow(quest, text, shorter, stale, indent, y, size)
+    local row = acquire()
+    row.quest = quest
+    row.text:SetWordWrap(false)
+    local room, wide = Dock.width - indent - PAD, row.text.GetUnboundedStringWidth or row.text.GetStringWidth
+    y = place(row, text, indent, y, size, false, false)
+    if shorter and wide(row.text) > room then row.text:SetText(shorter) end
+    row.text:SetTextColor(0.65, 0.65, 0.65)
+    row.text:SetAlpha(stale and 0.6 or 1)
+    markGuide(row, quest)
+    return y
 end
 
 local function paintYards(row)
@@ -1065,13 +1114,6 @@ function Dock:Celebrate(finished)
     if quest then self:Sound("quests") elseif ns.db.completeSound == "all" then self:Sound("all") end
 end
 
-local function markGuide(row, quest)
-    if not (quest.guide and ns.db.guideMark) then return end
-    local c = skin("Accent")
-    row.guide:SetVertexColor(c[1], c[2], c[3], 0.14)
-    row.guide:Show()
-end
-
 -- Whether a quest's objectives are folded away. With objectives collapsed,
 -- char.opened holds only what the player changed: true opened, false closed.
 local function isShut(quest)
@@ -1115,7 +1157,11 @@ function Dock:Layout(quests)
             if ns.db.showLevel and quest.level > 0 then text = ("[%d] %s"):format(quest.level, text) end
             if quest.finished and not icon then text = ("|T%s:0|t %s"):format(TICK, text) end
             local shut = isShut(quest)
-            y = place(row, text, indent, y, size, false, #quest.objectives > 0 and not (ns.Quests.words and quest.hit), shut, icon, ns.db.showDistance)
+            local party = ns.Party:For(quest)
+            local dots = party and ns.db.partyDots
+            local lines = party and ns.Party:Lines(quest, focus)
+            y = place(row, text, indent, y, size, false, #quest.objectives > 0 and not (ns.Quests.words and quest.hit), shut, icon, ns.db.showDistance, dots and #party.list)
+            if dots then paintDots(row, party) end
             row.text:SetTextColor(titleColour(quest))
             if ns.db.showDistance then paintYards(row) end
             glowTitle(row, quest, shut)
@@ -1142,7 +1188,15 @@ function Dock:Layout(quests)
                     end
                     if obj.timer then self.timers[quest.id] = row end
                     markGuide(row, quest)
+                    if lines and obj.index then
+                        local said, shorter, stale = ns.Party:Line(party, obj)
+                        if said then y = partyRow(quest, said, shorter, stale, inset + 8, y, math.max(7, size - 2)) end
+                    end
                 end
+            end
+            if party and quest.complete and ns.db.partyWaiting and not shut then
+                local said, stale = ns.Party:Waiting(party)
+                if said then y = partyRow(quest, said, nil, stale, icon and indent or PAD + 8, y, math.max(7, size - 1)) end
             end
         end
     end
@@ -1532,6 +1586,7 @@ function Dock:Render()
     self:PaintSearch()
     panel.header.count:ClearAllPoints()
     panel.header.count:SetPoint("RIGHT", beside, "LEFT", gap, 0)
+    ns.Party:Note(quests)
     self:Layout(quests)
     self:Fit(folded)
     panel.view:SetShown(not folded)
@@ -1627,6 +1682,7 @@ function Dock:Check(force)
     local needs, urgent = ns.Quests:Attention()
     local seen = self.seen or {}
     self.seen = seen
+    if ns.Party:Step() then force = true end
     -- Standalone, its bottom edge is its own doing and says nothing new.
     local at = alone and self.panel or frame
     local values = { at, alone or shown, not alone and at:GetBottom() or 0, at:GetTop() or 0, at:GetLeft() or 0,
@@ -1813,7 +1869,7 @@ end
 local EVENTS = { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED",
     "SUPER_TRACKING_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP",
     "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_STOPPED_MOVING", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED",
-    "QUEST_DATA_LOAD_RESULT", "QUEST_TURNED_IN", "SCENARIO_UPDATE",
+    "QUEST_DATA_LOAD_RESULT", "QUEST_TURNED_IN", "SCENARIO_UPDATE", "GROUP_ROSTER_UPDATE", "UNIT_QUEST_LOG_CHANGED",
     "MODIFIER_STATE_CHANGED" }
 -- After these, an item that starts a quest may have come or gone.
 local BAGS = { BAG_UPDATE_DELAYED = true, PLAYER_ENTERING_WORLD = true, QUEST_ACCEPTED = true, QUEST_REMOVED = true }
@@ -1828,6 +1884,9 @@ function Dock:Start()
             if self.active then self:Popups() end
             return
         end
+        -- The ticker reads the party's progress, and redraws only for news. What's
+        -- known is kept, since the roster also changes mid-fight.
+        if event == "GROUP_ROSTER_UPDATE" or event == "UNIT_QUEST_LOG_CHANGED" then return ns.Party:Changed() end
         if event == "QUEST_WATCH_LIST_CHANGED" then ns.Quests:WorldWatchChanged(questID, added) end
         if event == "BAG_UPDATE_COOLDOWN" then return ns.Items:Cooldowns() end
         if BAGS[event] then ns.Quests:ScanBags() end

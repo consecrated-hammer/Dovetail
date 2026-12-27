@@ -20,7 +20,10 @@ Seven boars down, one to go. Now there's a bar for that.
 - `/dt search boars` does the same from chat.
 - Collapsed quests can open by themselves once you've made some progress. 0/10 stays folded, 1/10 pops open. Turn on **Collapse objectives**, then **Open once started**, under Quests, Display in settings.
 - Tooltips show what a quest pays: gold, XP, items and the ones you get to choose from.
-- In a party, tooltips also show how everyone else is getting on.
+- In a party, each quest has a dot per person in their class colour. A ring means they're on it, a full dot means they're done, and faint grey means they don't have it.
+- Under each objective, see who still has some to go, like `Thrall 4/10`. With four or five of you it sticks to the quest you're on, and says how many are behind and who's furthest back. No naming and shaming intended.
+- Finished before everyone else? **Waiting on** says who for. Hover over a quest for the full rundown.
+- Nobody else in the party needs Dovetail. Change or turn off any of it under Quests, Display, Party in settings.
 - Right-click menus have a Wowhead link, ready to copy.
 - Titles can show how far away a quest is, and count down as you get closer. It's off until you want it, under Quests, Display in settings.
 

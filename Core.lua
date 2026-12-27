@@ -54,6 +54,9 @@ ns.DEFAULTS = {
     showLevel = true,
     difficultyColour = true,
     showDistance = false,     -- yards, beside the title
+    partyDots = true,         -- who's on each quest, and who's done
+    partyProgress = "auto",   -- auto | always | tooltip | off
+    partyWaiting = true,      -- says when you're done and someone else isn't
     progressColour = true,
     progressBars = true,
     completeFlash = true,     -- a glow as an objective or quest is finished
@@ -73,7 +76,6 @@ ns.DEFAULTS = {
     hideClick = "ctrl",       -- ctrl | alt | off; hides a quest that needs attention
     tooltips = true,
     tooltipRewards = true,
-    tooltipParty = true,      -- the group's progress
     wowhead = true,           -- a link in the quest menu
     items = true,
     itemSize = 26,
@@ -95,7 +97,8 @@ local WHATS_NEW = {
         { title = "Search", text = "Click the magnifying glass in the header to find a quest by name or zone. On Forever that includes ones you haven't picked up yet, and where they start. On Retail, Zygor adds those." },
         { title = "Search filters", text = "Under the search box, narrow things down to quests you have, new ones, this zone, ones you can start now, or dungeons. Try Zone and Can start with nothing typed for everything you could do right here. Quests you've completed are at the bottom with a tick." },
         { title = "Open once started", text = "Collapsed quests can open by themselves once you make some progress. Turn on Collapse objectives, then Open once started, under Quests, Display in settings." },
-        { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items, and how your party is getting on." },
+        { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items." },
+        { title = "Party progress", text = "In a party, a dot for each person shows who's on a quest, and fills in when they're done. See who's behind on each objective, and who you're waiting on. Nobody else needs Dovetail." },
         { title = "Wowhead links", text = "Right-click menus have a Wowhead link, ready to copy." },
         { title = "Distance", text = "Titles can show how far away a quest is. Turn it on under Quests, Display in settings." },
     } },
@@ -275,6 +278,9 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         end
         if ns.db.foldRaid then ns.db.inRaid = ns.db.inRaid or "collapse" end
         ns.db.foldDungeon, ns.db.foldRaid = nil, nil
+        -- Early 1.3.0 builds had a switch for the tooltip alone.
+        if ns.db.tooltipParty == false then ns.db.partyProgress = "off" end
+        ns.db.tooltipParty = nil
         for key, value in pairs(ns.DEFAULTS) do
             if type(ns.db[key]) ~= type(value) then ns.db[key] = value end
         end
