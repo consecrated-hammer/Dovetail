@@ -80,8 +80,10 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits,
     y = check(panel, y, "Quest log button", "Beside the gear. Not in combat.", "logButton")
     y = check(panel, y, "Search button", "Finds quests by name, zone or objective.", "searchButton")
     y = check(panel, y, "Search quests not started", (ns.Catalogue.own or ns.Zygor()) and "Finds ones that aren't in your log too." or "Needs Zygor.", "searchAll")
+    _, y = UI.Slider(panel, "Close empty search", "When nothing's been typed.", y, 0, 120, 5,
+        get("searchIdle"), set("searchIdle"), function(value) return value == 0 and "Never" or ("%d s"):format(value) end)
     return reset(panel, y, "window", { "standalone", "dockOpen", "zygorHidden", "side", "gap", "width", "locked", "maxHeight", "fitHeight",
-        "dragHeight", "filterBar", "readyCount", "logButton", "searchButton", "searchAll" })
+        "dragHeight", "filterBar", "readyCount", "logButton", "searchButton", "searchAll", "searchIdle" })
 end)
 
 -- When things show, on HammerCore's own Visibility page.

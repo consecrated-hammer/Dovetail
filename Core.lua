@@ -44,6 +44,7 @@ ns.DEFAULTS = {
     logButton = true,         -- opens the quest log, beside the gear
     searchButton = true,
     searchAll = true, -- quests that aren't in the log too
+    searchIdle = 30, -- seconds before an empty search box closes; 0 never
     showLevel = true,
     difficultyColour = true,
     showDistance = false,     -- yards, beside the title

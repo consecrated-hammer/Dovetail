@@ -182,6 +182,7 @@ local function buildSearch(panel)
         local text = self:GetText() or ""
         self.hint:SetShown(text == "")
         if not Dock.searching then return end
+        Dock.typed = GetTime()
         ns.Quests:Search(text)
         Dock.offset = 0
         Dock:Queue()
@@ -1523,6 +1524,12 @@ function Dock:Check(force)
     -- A fight or place that collapses the list ends a search begun before it.
     local why = self:FoldReason()
     if self.searching and why and why ~= self.reason then self:StopSearch() end
+    -- Nor does an empty box wait forever.
+    local wait = ns.db.searchIdle
+    if self.searching and wait > 0 and not ns.Quests.words and GetTime() - self.typed >= wait then
+        self:StopSearch()
+        force = true
+    end
     local _, frame = ns.Zygor()
     local shown = frame and frame:IsVisible() and true or false
     local alone = ns.Alone()
@@ -1604,7 +1611,7 @@ function Dock:Search(on, text)
         return ns.Refresh()
     end
     text = text or ""
-    self.searching, self.offset = true, 0
+    self.searching, self.offset, self.typed = true, 0, GetTime()
     -- So Check knows the list was already collapsed when this began.
     self.reason = self:FoldReason()
     self.panel.search:SetText(text)

@@ -387,6 +387,17 @@ do -- Search
     db.searchButton = false; ns.Refresh(); equal(glass.shown, false, "the button is optional"); db.searchButton = true; ns.Refresh()
     equal(texts(), before, "nothing left behind")
 
+    -- Left empty
+    local now, realTime = 10, GetTime
+    GetTime = function() return now end
+    wow.Click(glass); now = 39; tick(); equal(box.shown, true, "an empty box waits a while")
+    type_("spare"); now = 500; tick(); equal(ns.Quests.count, 1, "and for good with words in it")
+    type_(""); now = 529; tick(); equal(box.shown, true, "clearing them starts the wait again")
+    now = 530; tick(); equal(box.shown, false, "then it closes"); equal(focused, false, "and lets go of the keyboard")
+    equal(panel.bar.shown, true, "with the filters back"); equal(texts(), before, "and the list as it was")
+    db.searchIdle = 0; wow.Click(glass); now = 9999; tick(); equal(box.shown, true, "or never, if you like")
+    wow.Click(glass); db.searchIdle, GetTime = 30, realTime
+
     -- Quests that aren't in the log
     local done = { [102] = true }
     C_QuestLog.IsQuestFlaggedCompleted = function(id) return done[id] or false end
