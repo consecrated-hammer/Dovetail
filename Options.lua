@@ -98,7 +98,12 @@ HC.Settings:NewPage({ name = "Window", description = "Where the quest list sits,
     needs(panel, "searchFilters", row)
     y, row = check(panel, y, "Search completed quests", "Listed last, with a tick.", "findDone")
     needs(panel, function() return ns.Catalogue:Any() end, row)
-    return reset(panel, y, "window", { "standalone", "dockOpen", "zygorHidden", "side", "gap", "width", "locked", "maxHeight", "fitHeight",
+    _, y = UI.Header(panel, "Data bars", y)
+    y = choice(panel, y, "Bar text", "On Titan Panel and similar. No guide shows a quest.", "panelText", { "guide", "quest" }, { "Zygor's step", "Quest" })
+    y = slider(panel, y, "Bar text length", "In letters. Counts are kept.", "panelLength", 20, 100, 5)
+    y = choice(panel, y, "Bar click", "Right-click matches the minimap button.", "panelClick", { "fold", "settings" }, { "Collapse list", "Settings" })
+    return reset(panel, y, "window", { "panelText", "panelLength", "panelClick",
+         "standalone", "dockOpen", "zygorHidden", "side", "gap", "width", "locked", "maxHeight", "fitHeight",
         "dragHeight", "filterBar", "readyCount", "logButton", "searchButton", "searchAll", "searchIdle",
         "searchFilters", "findWhich", "findZone", "findReady", "findDungeon", "findDone" })
 end)

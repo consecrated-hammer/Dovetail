@@ -82,6 +82,9 @@ ns.DEFAULTS = {
     itemSize = 26,
     itemSide = "auto",        -- auto | left | right
     hideBlizzard = true,
+    panelText = "guide",      -- guide | quest; on Titan Panel and other data bars
+    panelLength = 40,
+    panelClick = "fold",      -- fold | settings
 }
 
 -- World quests and bonus objectives exist on Retail only, and its TOC says so.
@@ -101,6 +104,7 @@ local WHATS_NEW = {
         { title = "Better tooltips", text = "Hover over a quest for its gold, XP and items." },
         { title = "Party progress", text = "In a party, a dot for each person shows who's on a quest, and fills in when they're done. See who's behind on each objective, and who you're waiting on. Nobody else needs Dovetail, but anyone who has it shares theirs with you as it happens." },
         { title = "Wowhead links", text = "Right-click menus have a Wowhead link, ready to copy." },
+        { title = "Titan Panel and data bars", text = "Dovetail can sit on Titan Panel and other data bars, showing what Zygor is tracking right now. Hover for the whole step, or click to collapse your quest list.", page = "Window" },
         { title = "Distance", text = "Titles can show how far away a quest is. Turn it on under Quests, Display in settings." },
     } },
     { version = "1.2.0", date = "2026-12-27", items = {
@@ -159,6 +163,12 @@ HC:Init({
     },
     diagnostics = function() return ns.Report() end,
     status = function() return ns.Report() end,
+    broker = {
+        text = true,
+        tooltip = function(tooltip) ns.Broker.Tooltip(tooltip) end,
+        leftClick = function() ns.Broker.Click() end,
+        leftClickLabel = function() return ns.Broker.ClickLabel() end,
+    },
     whatsNew = WHATS_NEW,
     about = {
         note = "WORKBENCH NOTES",
@@ -230,7 +240,7 @@ ns.SORT_LABELS = { "Tracked order", "Level", "Name", "Nearest" }
 function ns.Refresh()
     -- Wherever Nearest is chosen, its filter can hand back the order before it.
     if ns.db.sort ~= "distance" then ns.db.sortBefore = ns.db.sort end
-    if ns.Dock and ns.ready then ns.Dock:Check(true) end
+    if ns.Dock and ns.ready then ns.Dock:Check(true); ns.Broker:Update() end
 end
 
 HC.Commands:Add({

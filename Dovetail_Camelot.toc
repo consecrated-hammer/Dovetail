@@ -23,6 +23,7 @@ Share.lua
 QuestData_Camelot.lua
 Catalogue.lua
 Others.lua
+Broker.lua
 Items.lua
 Clicks.lua
 Dock.lua

@@ -1914,6 +1914,6 @@ function Dock:Start()
     self.fighting = InCombatLockdown() and true or false
     ns.Quests:ScanBags()
     ns.Quests:StartAfresh(true)
-    self.ticker = C_Timer.NewTicker(0.2, function() ns.Share:Step(); self:Check() end)
+    self.ticker = C_Timer.NewTicker(0.2, function() ns.Share:Step(); ns.Broker:Step(); self:Check() end)
     self:Check(true)
 end

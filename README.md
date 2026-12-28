@@ -39,6 +39,7 @@ from the list wait until the fight ends.
 | `Items.lua` | Secure quest item buttons, changed only outside combat |
 | `Clicks.lua` | Clicks that need Blizzard's own buttons, and its pop-ups |
 | `Others.lua` | Hides and restores Blizzard's list |
+| `Broker.lua` | What Titan Panel and other data bars show: Zygor's tracked goal, or a quest |
 | `Options.lua` | Settings pages |
 | `Setup.lua` | The one-time question about Ellesmere's tracker |
 

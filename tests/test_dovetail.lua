@@ -1504,6 +1504,71 @@ do
     ns.db.wowhead = false; equal(entry(quest), nil, "optional"); equal(opened[#opened].text, "Abandon", "with the rest in place"); ns.db.wowhead = true
     Menu.Open, GetTime = old, realTime
 end
+-- ── Titan Panel and other data bars ──
+do
+    local B = ns.Broker
+    equal(ns.HammerCore.Broker.object, nil, "no bar, no entry"); B:Update()
+    local entry
+    LibStub = { GetLibrary = function() return { NewDataObject = function(_, _, data) entry = data; return data end } end }
+    ns.HammerCore.Broker:Create()
+    equal(entry.type, "data source", "bars show its text")
+    local function told(text, status, more)
+        local g = more or {}
+        g.GetStatus = function() return status end; g.GetText = function() return text end
+        return g
+    end
+    local function text() for _ = 1, 5 do B:Step() end; return entry.text end
+    local function hover()
+        local out = {}
+        entry.OnTooltipShow({ AddLine = function(_, line) out[#out + 1] = line end })
+        return table.concat(out, "|")
+    end
+    ns.db.panelText, ns.db.panelLength = "guide", 40
+    local talk, kill = told("Talk to |cffaaffaaBob|r", "passive"), told("Kill |cffffaaaaBoars|r |cffaaaaaa(3/8)|r", "incomplete")
+    local done, gone = told("Accept Boars", "complete"), told("Secret way", "hidden")
+    ZGV.CurrentStep = { goals = { gone, done, talk, kill } }
+    ZGV.CurrentGuide, ZGV.CurrentStepNum = { title_short = "Westfall" }, 12
+    equal(text(), "Kill Boars (3/8)", "the first thing left to do, in plain text")
+    ZGV.Pointer = { DestinationWaypoint = { goal = talk } }
+    equal(text(), "Talk to Bob", "Zygor's arrow comes first")
+    equal(hover(), "Dovetail|Westfall, step 12| |Accept Boars|Talk to Bob|Kill Boars (3/8)| |Click: "
+        .. B.ClickLabel() .. "|Right-click: menu", "the whole step on hover")
+    ZGV.Pointer.DestinationWaypoint.goal = done; equal(text(), "Kill Boars (3/8)", "not once it's done")
+    ZGV.Pointer.DestinationWaypoint.goal = told("Old step", "incomplete"); equal(text(), "Kill Boars (3/8)", "nor another step's")
+    ZGV.Pointer.DestinationWaypoint = { title = "Corpse" }; equal(text(), "Kill Boars (3/8)", "nor a corpse")
+    local sticky = told("Collect hides", "incomplete")
+    ZGV.CurrentStickies = { { goals = { sticky } } }; ZGV.Pointer.DestinationWaypoint = { goal = sticky }
+    equal(text(), "Collect hides", "a sticky step's goal can be tracked")
+    ZGV.CurrentStickies, ZGV.Pointer = nil, nil
+    ZGV.CurrentStep.goals = { talk }; equal(text(), "Talk to Bob", "words will do on their own")
+    kill.GetText = function() error("changed") end
+    ZGV.CurrentStep.goals = { kill, talk }; equal(text(), "Talk to Bob", "an error in Zygor is passed over"); hover()
+
+    -- Nothing from a guide: the focused quest, or the first tracked.
+    ZGV.CurrentStep, ZGV.CurrentGuide, ZGV.CurrentStepNum = nil, nil, nil
+    focus, watches = 1, { 2 }
+    equal(text(), "Wolves slain: 3/8", "the focused quest's next objective")
+    assert(hover():find("Dovetail|Wolves|- Wolves slain: 3/8|- Report", 1, true), "and all of them on hover")
+    focus = 0; equal(text(), "Hand in: Harvest", "a finished quest says so")
+    watches = {}; equal(text(), "No quest", "nothing at all"); hover(); watches = { 1, 2 }
+
+    ns.db.panelText = "quest"; ZGV.CurrentStep = { goals = { talk } }
+    ns.Refresh(); equal(entry.text, "Wolves slain: 3/8", "a quest can be chosen over the guide, right away")
+    ns.db.panelText, ZGV.CurrentStep = "guide", nil
+
+    equal(B.Shorten("Kill Boars (3/8)", 20), "Kill Boars (3/8)", "short enough")
+    equal(B.Shorten("Kill Enormous Angry Boars (3/8)", 20), "Kill Enormo... (3/8)", "cut, keeping the count")
+    equal(B.Shorten("Escort the Very Slow Caravan (45%)", 20), "Escort the... (45%)", "or a percentage")
+    equal(B.Shorten(("\195\169"):rep(25), 20), ("\195\169"):rep(17) .. "...", "letters aren't split")
+
+    local folded = ns.Dock:Folded()
+    assert(ns.Dock.active, "the list is showing")
+    entry.OnClick(nil, "LeftButton"); equal(ns.Dock:Folded(), not folded, "a click folds the list")
+    entry.OnClick(nil, "LeftButton"); equal(ns.Dock:Folded(), folded, "and opens it")
+    ns.db.panelClick = "settings"; equal(B.ClickLabel(), "settings", "or opens settings"); ns.db.panelClick = "fold"
+    LibStub = nil
+end
+
 -- Every default is still on a page
 local source = assert(io.open("Options.lua")):read("*a")
 for key in pairs(ns.DEFAULTS) do assert(source:find('"' .. key .. '"', 1, true), key .. " has no setting") end
