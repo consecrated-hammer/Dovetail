@@ -1629,6 +1629,13 @@ do
         db.itemQuestsGuide = false; equal(tip(732), H .. "Later: Westfall Stew, needs 3 (from level 30)", "or the level, if that's off"); db.itemQuestsGuide = true
         equal(tip(737), H .. "Later in Wetlands (27-29): Gooey Pie", "Zygor can be the only one to know, and may not say how many")
         equal(tip(736), "", "words in a tip don't count"); equal(tip(731), H .. "Later in Wetlands (27-29): Westfall Stew", "nor another class's quest")
+        -- Hand-ins that name their quest further down the step
+        ZGV.registeredguides[#ZGV.registeredguides + 1] = { title = "Events Guides\\Darkmoon Faire\\Elwynn Forest\\Yebb", title_short = "Yebb",
+            rawdata = "step\ncollect 5 Small Furry Paw##5134 |goto The Barrens 50,21 |n\ntalk Yebb##14829\n\taccept Small Furry Paws##7899 |goto Elwynn Forest 40,69 |or\n"
+            .. "accept Something Else##7898\nstep\ncollect 4 Rope Ladder##5135 |n\nstep\naccept Not This One##7897" }
+        tip(732); for _ = 1, 4 do flush() end
+        equal(tip(5134), H .. "Later in Darkmoon Faire: Small Furry Paws, needs 5", "by event, not vendor")
+        equal(tip(5135), "", "but not from the next step"); table.remove(ZGV.registeredguides)
         -- Where it is in the guide
         ZGV.CurrentGuide = { steps = { { goals = { { questid = 921 } } }, {}, { goals = { {}, { questid = 921 } } } } }; ZGV.CurrentStepNum = 2
         equal(tip(732), H .. "Later in this guide: Westfall Stew, needs 3", "still ahead")

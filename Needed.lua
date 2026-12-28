@@ -57,7 +57,8 @@ local function when(id, level, from)
     local zgv = ns.Zygor()
     if inGuide(id) then return "Later in this guide: ", "", "soon" end
     local guide = zgv and ns.db.itemQuestsGuide and ns.Catalogue:Guide(id)
-    local name = guide and guide.title_short
+    -- An event's guides are named after its vendors, so say the event.
+    local name = guide and (tostring(guide.title):match("^Events Guides\\([^\\]+)\\") or guide.title_short)
     if type(name) == "string" then
         if guide == zgv.CurrentGuide then return "Earlier in this guide: ", "", "passed" end
         local last = tonumber(name:match("%(%d+%-(%d+)%)"))

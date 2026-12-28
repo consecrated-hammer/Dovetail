@@ -141,6 +141,15 @@ local function read(text, at, room, guide)
     end
 end
 
+-- The quest a step picks up or hands in after this place in it. Hand-ins you
+-- can repeat, like the Darkmoon Faire's, only name their quest there.
+local function stepQuest(text, at)
+    local rest = text:sub(at, (text:find("\nstep", at, true) or #text + 1) - 1)
+    for verb, id in rest:gmatch("\n\t*(%l+) [^\n|#]+##(%d+)") do
+        if verb == "accept" or verb == "turnin" then return tonumber(id) end
+    end
+end
+
 -- Items a guide has you get for a quest: collect 3 Okra##732 |q 38/4
 local GETS = { "collect ", "buy ", "bank " }
 local function gather(text, guide)
@@ -153,7 +162,7 @@ local function gather(text, guide)
             if before == "\n" or before == "\t" then
                 local line = text:sub(last + 1, stop - 1)
                 local many, item = line:match("^(%d*)[^|#]*##(%d+)")
-                local quest = item and tonumber(line:match("|q (%d+)"))
+                local quest = item and (tonumber(line:match("|q (%d+)")) or stepQuest(text, stop))
                 if quest then
                     item, many, count = tonumber(item), tonumber(many), count + 1
                     local quests = wanted[item] or {}
