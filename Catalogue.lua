@@ -19,10 +19,17 @@ local levels, dungeons = {}, {} -- the lowest level that can start it, and where
 -- By quest ID, from Zygor: true once it has said where, false if only that it's
 -- one for this character. Its word beats the list's either way.
 local guided, barred = {}, {}
-local starts, uses = {}, {} -- by quest ID, the first Zygor guide to pick it up, and to get an item for it
+local starts, uses = {}, {} -- by quest ID, the Zygor guides that pick it up, and that get an item for it
+local others = {} -- quests in the list for another class, race or faction
 local wanted = {} -- by item ID, from Zygor: how many each quest needs, by quest ID
 local revision, scanned = 0, 0
 local cache = {}
+
+local function add(list, id, guide)
+    local all = list[id] or {}
+    list[id] = all
+    if all[#all] ~= guide then all[#all + 1] = guide end
+end
 
 local function put(id, title, zone, x, y)
     titles[id] = titles[id] or title
@@ -61,6 +68,8 @@ local function readList(room)
             levels[id], dungeons[id] = tonumber(level), dungeon ~= "" and dungeon or nil
             put(id, title, map ~= "" and mapName(tonumber(map)) or nil, tonumber(x), tonumber(y))
             if first ~= "" then firsts[id], needs[id] = first, tonumber(need) end
+        elseif id then
+            others[tonumber(id)] = true
         end
     end
     if not listAt then ns.QuestData = nil end
@@ -120,7 +129,7 @@ local function read(text, at, room, guide)
         if before == "\n" or before == "\t" then
             local title, id, after = text:match("^([^\n|#]+)##(%d+)()", at)
             id = tonumber(id)
-            if id and not guided[id] then
+            if id then
                 room = room - TASK
                 local line = text:sub(after, (text:find("\n", after, true) or #text + 1) - 1)
                 local step = text:sub(after, (text:find("\nstep", after, true) or #text + 1) - 1)
@@ -129,9 +138,11 @@ local function read(text, at, room, guide)
                     -- "Nagrand D" is Zygor's way of telling two zones apart.
                     zone = zone and zone:gsub("##%d+", ""):gsub("/%d+$", ""):gsub("%s%u$", "")
                     if zone == "" then zone = nil end
-                    put(id, title:match("^%s*(.-)%s*$"), zone, tonumber(x), tonumber(y))
-                    guided[id] = zone ~= nil
-                    starts[id] = starts[id] or guide
+                    add(starts, id, guide)
+                    if not guided[id] then
+                        put(id, title:match("^%s*(.-)%s*$"), zone, tonumber(x), tonumber(y))
+                        guided[id] = zone ~= nil
+                    end
                 else
                     barred[id] = true
                 end
@@ -163,11 +174,13 @@ local function gather(text, guide)
                 local line = text:sub(last + 1, stop - 1)
                 local many, item = line:match("^(%d*)[^|#]*##(%d+)")
                 local quest = item and (tonumber(line:match("|q (%d+)")) or stepQuest(text, stop))
-                if quest then
+                -- "buy Skinning Knife |q 382" is only a reminder, while you're there.
+                local tool = verb == "buy " and many == "" and not line:find("|q %d+/")
+                if quest and not tool and forMe(line:match("|only if ([^|]+)")) then
                     item, many, count = tonumber(item), tonumber(many), count + 1
                     local quests = wanted[item] or {}
                     wanted[item] = quests
-                    uses[quest] = uses[quest] or guide
+                    add(uses, quest, guide)
                     quests[quest] = many and math.max(many, quests[quest] or 0) or quests[quest] or false
                 end
             end
@@ -266,8 +279,45 @@ function Catalogue:Mine(id)
     return titles[id], levels[id]
 end
 
--- The Zygor guide a quest is in: the one that picks it up, if any does.
-function Catalogue:Guide(id) return starts[id] or uses[id] end
+-- Whether it's one this character can't do.
+function Catalogue:Barred(id)
+    return guided[id] == nil and (barred[id] or others[id]) or false
+end
+
+-- The Zygor guides a quest is in: the ones that pick it up, if any do.
+function Catalogue:Guides(id) return starts[id] or uses[id] or {} end
+
+-- Whether everything there is to read has been.
+function Catalogue:Ready() return not self.busy and not listAt and scanned >= #guides() end
+
+local flags = { again = ns.QuestRepeats, event = ns.QuestEvents }
+-- Whether a finished quest can come round again: "again", "event" or nil.
+function Catalogue:Repeats(id)
+    for _, kind in ipairs({ "again", "event" }) do
+        if flags[kind] and has(flags[kind], id) then return kind end
+    end
+    return C_QuestLog.IsRepeatableQuest and C_QuestLog.IsRepeatableQuest(id) and "again" or nil
+end
+
+-- The guides Zygor goes on to after this one, by guide: 1 for the next.
+local route = {}
+function Catalogue:Route()
+    local zgv = ns.Zygor()
+    local from, list = zgv and zgv.CurrentGuide, guides()
+    if route.from ~= from or route.count ~= #list then
+        route = { from = from, count = #list, at = {} }
+        local guide, count = from, 0
+        while type(guide) == "table" and zgv.GetGuideByTitle do
+            -- Zygor copies this out of the header a while after loading.
+            local after = guide.next or type(guide.headerdata) == "table" and guide.headerdata.next
+            guide = type(after) == "string" and zgv:GetGuideByTitle(after)
+            if not guide or guide == from or route.at[guide] then break end
+            count = count + 1
+            route.at[guide] = count
+        end
+    end
+    return route.at
+end
 
 -- Whether there's anywhere to find quests that aren't in the log.
 function Catalogue:Any()

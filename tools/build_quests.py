@@ -22,6 +22,7 @@ REPO = "WoW-Forever-Addons/dondata"
 IDS = "https://wago.tools/db2/QuestV2/csv?product=wowf"
 LEAST = 4000  # fewer than this means a source changed shape
 LEAST_ITEMS = 2000
+LEAST_REPEATS = 200
 # Where each fact sits in a DonData row, counted from 0.
 MAP, X, Y, FACTION, LEVEL, PREREQS, FLAGS, CLASSES, RACES, NEED, NAME, DUNGEON = 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 14
 KINDS = {81: "Dungeon", 62: "Raid"}  # the game's quest types
@@ -119,6 +120,13 @@ def wanted(att, extra, kept):
     return lines
 
 
+def flagged(att, extra, letter):
+    """Quests with a flag, r for repeatable or e for event. Any quest, not just
+    the ones listed: Zygor's guides know some this list leaves out."""
+    rows = [*table(att, "ATT_QUESTS").items(), *table(extra, "EXTRA_QUESTS").items()]
+    return sorted({quest for quest, row in rows if len(row) > FLAGS and letter in (row[FLAGS] or "")})
+
+
 def objectives(source, name):
     """(quest, item IDs) from rows like [6]={[1]={{creatures},{items},{places}}}."""
     start = re.search(rf"^ns\.{name}\s*=\s*\{{", source, re.M)
@@ -197,6 +205,12 @@ ITEMS = """
 ns.QuestItems = [==[
 """
 
+FLAGGED = """
+-- Quests you can do again, and ones only there during an event.
+ns.QuestRepeats = "{}"
+ns.QuestEvents = "{}"
+"""
+
 
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -215,7 +229,10 @@ def main():
     items = wanted(att, extra, {int(line.split("|")[0]) for line in lines})
     if len(items) < LEAST_ITEMS:
         sys.exit(f"Only {len(items)} items: a source has changed shape")
-    text = HEADER.format(repo=REPO, commit=commit, license=notice[0].rstrip()) + "\n".join(lines) + "\n]==]\n" + ITEMS + "\n".join(items) + "\n]==]\n"
+    again, events = (" ".join(map(str, flagged(att, extra, letter))) for letter in "re")
+    if len(again.split()) < LEAST_REPEATS:
+        sys.exit("Hardly any repeatable quests: a source has changed shape")
+    text = HEADER.format(repo=REPO, commit=commit, license=notice[0].rstrip()) + "\n".join(lines) + "\n]==]\n" + ITEMS + "\n".join(items) + "\n]==]\n" + FLAGGED.format(again, events)
     old = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
     row = re.compile(r"^\d+\|.*$", re.M)
     was, now = set(row.findall(old)), set(lines + items)

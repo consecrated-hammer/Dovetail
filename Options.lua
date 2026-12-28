@@ -226,6 +226,10 @@ local function controlsTab(panel, y)
         needs(panel, "itemQuests", row)
         y, row = check(panel, y, "Finished quests", "When nothing else needs the item.", "itemQuestsDone")
         needs(panel, "itemQuests", row)
+        y, row = check(panel, y, "Auction hint", "When its quests are done and it isn't soulbound.", "itemQuestsAuction")
+        needs(panel, "itemQuestsDone", row)
+        y, row = check(panel, y, "Shift for more", "Quest names, and any left out.", "itemQuestsShift")
+        needs(panel, "itemQuests", row)
     end
     _, y = UI.Header(panel, "Quest items", y)
     y = check(panel, y, "Item buttons", "Usable quest items beside the list.", "items")
@@ -234,7 +238,7 @@ local function controlsTab(panel, y)
     needs(panel, "items", row, button)
     y, row = slider(panel, y, "Item size", "Needs Item buttons.", "itemSize", 16, 48, 1)
     needs(panel, "items", row)
-    return reset(panel, y, "controls", { "leftClick", "rightClick", "wowhead", "tooltips", "tooltipRewards", "itemQuests", "itemQuestsGuide", "itemQuestsDone", "items", "itemSide", "itemSize", "hideClick" })
+    return reset(panel, y, "controls", { "leftClick", "rightClick", "wowhead", "tooltips", "tooltipRewards", "itemQuests", "itemQuestsGuide", "itemQuestsDone", "itemQuestsAuction", "itemQuestsShift", "items", "itemSide", "itemSize", "hideClick" })
 end
 
 -- Hidden quests, each with a button to bring it back.

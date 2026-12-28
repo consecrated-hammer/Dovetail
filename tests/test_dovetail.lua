@@ -1607,58 +1607,112 @@ do
         equal(C.own, false, "Forever only"); equal(hooked, nil, "so Retail's tooltips are left alone")
     else
         assert(hooked, "item tooltips are watched")
-        local names = { [731] = "Pepper", [732] = "Okra", [733] = "Oats", [734] = "Salt", [735] = "Wolf Fang", [736] = "Sage", [737] = "Rope" }
+        local names = { [731] = "Pepper", [732] = "Okra", [733] = "Oats", [734] = "Salt", [735] = "Wolf Fang", [736] = "Sage", [737] = "Rope", [738] = "Skinning Knife", [739] = "Wand" }
         C_Item = C_Item or {}; C_Item.GetItemNameByID = function(id) return names[id] end
         local done, realDone, realGuides = {}, C_QuestLog.IsQuestFlaggedCompleted, ZGV.registeredguides
         C_QuestLog.IsQuestFlaggedCompleted = function(id) return done[id] or false end
-        local function tip(id, on)
-            local said, add = {}, (on or GameTooltip).AddLine
-            ;(on or GameTooltip).AddLine = function(_, text) said[#said + 1] = text end
-            hooked(on or GameTooltip, { id = id }); (on or GameTooltip).AddLine = add
-            return table.concat(said, "|")
+        local shift, bind, bound, realGet = false, 1, false, ZGV.GetGuideByTitle
+        IsShiftKeyDown = function() return shift end
+        C_Item.GetItemInfo = function() return "x", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, bind end
+        C_Item.GetItemLocation = function(guid) return { guid } end; C_Item.IsBound = function() return bound end
+        ZGV.GetGuideByTitle = function(_, title) for _, guide in ipairs(ZGV.registeredguides) do if guide.title == title then return guide end end end
+        local tints = {}
+        local function tip(id, on, guid)
+            on = on or GameTooltip
+            local said, single, double = {}, on.AddLine, on.AddDoubleLine
+            on.AddLine = function(_, text) said[#said + 1] = text end
+            on.AddDoubleLine = function(_, left, right, _, _, _, r, g, b)
+                said[#said + 1] = left:gsub("|cff%x%x%x%x%x%x(.-)|r", "%1") .. " > " .. right; tints[#said] = ("%.2f %.2f %.2f"):format(r, g, b)
+            end
+            hooked(on, { id = id, guid = guid, dataInstanceID = 77 }); on.AddLine, on.AddDoubleLine = single, double
+            return (table.concat(said, "|"):gsub("\195\151", "x"))
         end
-        local H = " |Dovetail|"
-        equal(tip(732), H .. "Later: Westfall Stew (from level 30)", "a quest to come, less the other faction's")
-        myLevel = 30; equal(tip(732), H .. "Later: Westfall Stew", "with no level once it's high enough")
-        -- Zygor's counts
-        ZGV.registeredguides[#ZGV.registeredguides + 1] = { title_short = "Wetlands (27-29)", rawdata = "step\ncollect 3 Okra##732 |q 921/4 |goto Westfall/0 1,2\n"
-            .. "\tcollect 2 Okra##732 |q 921/4\ncollect 2 Salt##734 |q 921/2\ncollect 4 Salt##734 |q 922/2\ncollect 9 Okra##732 |n\nbuy Rope##737 |q 922/1\n|tip collect 5 Sage##736 |q 922/1\ncollect 8 Pepper##731 |q 104/1" }
-        tip(732); for _ = 1, 4 do flush() end; equal(C.busy, false, "a new guide is read")
-        equal(tip(732), H .. "Found in Wetlands (27-29) guide, 3 needed", "how many, the most it ever asks for")
-        myLevel = 29; equal(tip(732), H .. "Found in Wetlands (27-29) guide, 3 needed", "and which guide")
-        db.itemQuestsGuide = false; equal(tip(732), H .. "Later: Westfall Stew, 3 needed (from level 30)", "or the level, if that's off"); db.itemQuestsGuide = true
-        equal(tip(737), H .. "Found in Wetlands (27-29) guide", "Zygor can be the only one to know, and may not say how many")
-        equal(tip(736), "", "words in a tip don't count"); equal(tip(731), H .. "Found in Wetlands (27-29) guide", "nor another class's quest")
-        -- Hand-ins that name their quest further down the step
-        ZGV.registeredguides[#ZGV.registeredguides + 1] = { title = "EVENTS\\Darkmoon Faire\\Elwynn Forest\\Yebb", title_short = "Yebb",
+        local function H(verdict, more) return " |Dovetail" .. (more and " (Shift)" or "") .. " > " .. verdict .. "|" end
+        local function add(guide) table.insert(ZGV.registeredguides, guide); tip(732); for _ = 1, 4 do flush() end; equal(C.busy, false, "a new guide is read") return guide end
+        local L = "    "
+        -- Listed, but in no guide
+        equal(tip(732), H("Optional", true) .. "Westfall Stew > Not in Zygor", "a quest to come, less the other faction's")
+        shift = true; equal(tip(732), H("Optional") .. "Westfall Stew (from level 30) > Not in Zygor", "Shift adds the level"); shift = false
+        myLevel = 30; equal(tip(732), H("Optional") .. "Westfall Stew > Not in Zygor", "with nothing to add once it's high enough")
+        local zygor = ns.Zygor; ns.Zygor = function() end
+        equal(tip(732), H("Optional") .. "Westfall Stew > Not started", "without Zygor, it isn't mentioned"); ns.Zygor = zygor
+        -- Zygor's counts, in a guide that isn't on the route
+        local wet = add({ title = "LEVELING\\Wetlands (27-31)", title_short = "Wetlands (27-31)", rawdata = "step\ncollect 3 Okra##732 |q 921/4 |goto Westfall/0 1,2\n"
+            .. "\tcollect 2 Okra##732 |q 921/4\ncollect 2 Salt##734 |q 921/2\ncollect 4 Salt##734 |q 922/2\ncollect 9 Okra##732 |n\nbuy Rope##737 |q 922/1\nbuy Skinning Knife##738 |q 922\n|tip collect 5 Sage##736 |q 922/1\ncollect 8 Pepper##731 |q 104/1"
+            .. "\ncollect 4 Wand##739 |q 922/1 |only if Priest" })
+        local W = "Zygor: Wetlands (27-31) > "
+        equal(tip(732), H("Optional", true) .. W .. "Other guide x3", "how many, the most it ever asks for")
+        equal(tip(737), H("Optional", true) .. W .. "Other guide", "Zygor can be the only one to know, and may not say how many")
+        equal(tip(738), "", "a tool to pick up isn't for the quest"); equal(tip(739), "", "nor is another class's line")
+        equal(tip(736), "", "words in a tip don't count")
+        myLevel = 32; equal(tip(732), H("Optional", true) .. W .. "Outlevelled x3", "below your level"); myLevel = 30
+        db.itemQuestsGuide = false; equal(tip(732), H("Optional") .. "Westfall Stew > Other guide x3", "the quest, if guides are off"); db.itemQuestsGuide = true
+        -- On the route, however it's reached
+        local loch = add({ title = "LEVELING\\Loch", title_short = "Loch", rawdata = "step\ncollect 6 Okra##732 |q 921/4", next = "LEVELING\\Wetlands (27-31)", steps = {} })
+        ZGV.CurrentGuide = loch; ZGV.CurrentStepNum = 1
+        equal(tip(732), H("Keep for later", true) .. W .. "Later x6", "coming up beats already passed"); equal(tints[2], "0.45 0.72 1.00", "in blue")
+        wet.next = "LEVELING\\Loch"; equal(tip(732), H("Keep for later", true) .. W .. "Later x6", "a route in a circle ends")
+        loch.next = nil; ZGV.CurrentGuide = wet; tip(732); ZGV.CurrentGuide = loch
+        equal(tip(732), H("Optional", true) .. W .. "Other guide x6", "another guide beats steps already behind you")
+        myLevel = 32; equal(tip(732), H("Optional", true) .. "Zygor: Current guide > Passed x6", "unless it's outlevelled"); myLevel = 30
+        loch.headerdata = { next = "LEVELING\\Wetlands (27-31)" }; ZGV.CurrentGuide = wet; tip(732); ZGV.CurrentGuide = loch
+        equal(tip(732), H("Keep for later", true) .. W .. "Later x6", "read from the header until Zygor has")
+        loch.steps = { { goals = { { questid = 921 } } }, {}, { goals = { {}, { questid = 921 } } } }; ZGV.CurrentStepNum = 2
+        equal(tip(732), H("Keep for later", true) .. "Zygor: Current guide > Later x6", "still ahead in this one")
+        ZGV.CurrentGuide, ZGV.CurrentStepNum = nil, nil
+        -- Events, whose hand-ins name their quest further down the step
+        add({ title = "EVENTS\\Darkmoon Faire\\Elwynn Forest\\Yebb", title_short = "Yebb",
             rawdata = "step\ncollect 5 Small Furry Paw##5134 |goto The Barrens 50,21 |n\ntalk Yebb##14829\n\taccept Small Furry Paws##7899 |goto Elwynn Forest 40,69 |or\n"
-            .. "accept Something Else##7898\nstep\ncollect 4 Rope Ladder##5135 |n\nstep\naccept Not This One##7897" }
-        tip(732); for _ = 1, 4 do flush() end
-        equal(tip(5134), H .. "Found in Darkmoon Faire guide, 5 needed", "by event, not vendor")
-        equal(tip(5135), "", "but not from the next step"); table.remove(ZGV.registeredguides)
-        -- Where it is in the guide
-        ZGV.CurrentGuide = { steps = { { goals = { { questid = 921 } } }, {}, { goals = { {}, { questid = 921 } } } } }; ZGV.CurrentStepNum = 2
-        equal(tip(732), H .. "Found later in this guide, 3 needed", "still ahead")
-        ZGV.CurrentGuide.steps[3] = {}; ZGV.CurrentGuide.steps[4] = {}
-        equal(tip(732), H .. "Found in Wetlands (27-29) guide, 3 needed", "already passed")
-        local real = ZGV.CurrentGuide; ZGV.CurrentGuide = ZGV.registeredguides[#ZGV.registeredguides]
-        equal(tip(732), H .. "Found earlier in this guide, 3 needed", "in the very guide you're on"); ZGV.CurrentGuide = real; ZGV.CurrentStepNum = 1
-        equal(tip(732), H .. "Found later in this guide, 3 needed", "and back again"); ZGV.CurrentGuide, ZGV.CurrentStepNum = nil, nil
+            .. "accept Something Else##7898\nstep\ncollect 4 Rope Ladder##5135 |n\n\nstep\naccept Not This One##7897" })
+        equal(tip(5134), H("Optional", true) .. "Zygor: Darkmoon Faire > Event x5", "by event, not vendor"); equal(tip(5135), "", "but not from the next step")
+        shift = true; equal(tip(5134), H("Optional") .. "Zygor: Darkmoon Faire > Event|" .. L .. "Small Furry Paws > x5", "Shift names the quest"); shift = false
+        done[7899] = true; local repeats = C.Repeats
+        C.Repeats = function(_, id) return id == 7899 and "again" or nil end
+        equal(tip(5134), H("Optional") .. "Small Furry Paws > Repeatable x5", "done, but there's always another")
+        C.Repeats = function(_, id) return id == 7899 and "event" or nil end
+        equal(tip(5134), H("Optional") .. "Small Furry Paws > Event x5", "or it's back next time"); C.Repeats = repeats
+        equal(C:Repeats(7899), "again", "which the list knows"); equal(C:Repeats(921), nil, "and most aren't"); table.remove(ZGV.registeredguides)
         -- In the log
-        equal(tip(733), H .. "Needed: Spare 0/1", "one you're on, with its count")
+        equal(tip(733), H("Keep") .. "Spare > On quest 0/1", "one you're on, with its count"); equal(tints[2], "1.00 0.82 0.00", "in yellow")
         local spare = select(2, find(3)); local was = spare.objectives
         spare.objectives = { { text = "0/4 Wolf Fang", numFulfilled = 0, numRequired = 4 }, { text = "Wolf Fang Necklace: 0/1", numRequired = 1 } }
-        equal(tip(735), H .. "Needed: Spare 0/4", "even if no list knows it"); equal(tip(733), H .. "Needed: Spare", "or it isn't an objective")
+        equal(tip(735), H("Keep") .. "Spare > On quest 0/4", "even if no list knows it"); equal(tip(733), H("Keep") .. "Spare > On quest", "or it isn't an objective")
+        spare.objectives = { { text = "Oats: 2/2", numFulfilled = 2, numRequired = 2 } }
+        equal(tip(733), H("Keep") .. "Spare > On quest 2/2", "still Keep with enough"); equal(tints[2] .. tints[3], "1.00 0.82 0.000.25 0.90 0.35", "and only the count is green")
         spare.objectives = was
+        -- Nothing half-read
+        C.busy = true; equal(tip(732), "", "no answer until it's all read"); equal(tip(733), H("Keep") .. "Spare > On quest 0/1", "but the log can't be wrong"); C.busy = false
         -- Order, and how many
-        equal(tip(734), H .. "Later: Listed Boars|Later: Listed Crabs|Found in Wetlands (27-29) guide, 6 needed", "one line a guide, with its quests added up")
-        db.itemQuestsGuide = false; equal(tip(734), H .. "Later: Listed Boars|Later: Listed Crabs|Later: Westfall Stew, 2 needed (from level 30)|+1 more", "three, and how many more"); db.itemQuestsGuide = true
+        equal(tip(734), H("Optional", true) .. W .. "Other guide|Listed Boars > Not in Zygor|Listed Crabs > Not in Zygor", "one line a guide, with no total")
+        shift = true; equal(tip(734), H("Optional") .. W .. "Other guide|" .. L .. "Westfall Stew > x2|" .. L .. "Gooey Pie > x4|Listed Boars > Not in Zygor|Listed Crabs > Not in Zygor", "each count on Shift"); shift = false
+        db.itemQuestsGuide = false; equal(tip(734), H("Optional", true) .. "Westfall Stew > Other guide x2|Gooey Pie > Other guide x4|Listed Boars > Not in Zygor", "three at most")
+        shift = true; equal(tip(734), H("Optional") .. "Westfall Stew > Other guide x2|Gooey Pie > Other guide x4|Listed Boars > Not in Zygor|Listed Crabs > Not in Zygor", "the rest on Shift")
+        db.itemQuestsShift = false; equal(tip(734), H("Optional") .. "Westfall Stew > Other guide x2|Gooey Pie > Other guide x4|Listed Boars > Not in Zygor", "which can be off")
+        db.itemQuestsShift, db.itemQuestsGuide, shift = true, true, false
+        -- Finished
         done[901], done[904], done[921] = true, true, true
-        equal(tip(734), H .. "Found in Wetlands (27-29) guide, 4 needed", "finished ones give way"); equal(tip(732), H .. "Quest done: Westfall Stew", "unless they're all there is")
-        db.itemQuestsDone = false; equal(tip(732), "", "which can be off"); db.itemQuestsDone = true
+        equal(tip(734), H("Optional", true) .. W .. "Other guide x4", "finished ones give way")
+        equal(tip(732), H("Quests done") .. "Westfall Stew > Completed", "unless they're all there is")
+        bind = 0; equal(tip(732), H("Auctionable") .. "Westfall Stew > Completed", "and it can be sold if it doesn't bind"); equal(tip(734), H("Optional", true) .. W .. "Other guide x4", "but not while something wants it")
+        db.itemQuestsAuction = false; equal(tip(732), H("Quests done") .. "Westfall Stew > Completed", "which can be off"); db.itemQuestsAuction = true
+        bind = 2; equal(tip(732), H("Quests done") .. "Westfall Stew > Completed", "bind on equip needs a look at the item itself")
+        equal(tip(732, nil, "Item-1"), H("Auctionable") .. "Westfall Stew > Completed", "not worn yet"); bound = true
+        equal(tip(732, nil, "Item-1"), H("Quests done") .. "Westfall Stew > Completed", "or it has been"); bind = nil
+        equal(tip(732), H("Quests done") .. "Westfall Stew > Completed", "nor if the game hasn't said"); bind = 1
+        db.itemQuestsDone = false; equal(tip(732), "", "finished ones can be off"); db.itemQuestsDone = true
         db.itemQuests = false; equal(tip(734), "", "as can the lot"); db.itemQuests = true
         equal(tip(5), "", "nothing to say about the rest"); equal(tip(732, CreateFrame("GameTooltip")), "", "or in comparison tooltips")
         issecretvalue = function(v) return v == 732 end; equal(tip(732), "", "a secret item is left alone"); issecretvalue = nil
+        -- Shift redraws the tooltip that's up, and nothing else
+        local drawn, isShown, on = 0, GameTooltip.IsShown, true
+        local function event(name, ...) N.keys.scripts.OnEvent(N.keys, name, ...) end
+        GameTooltip.IsShown = function() return on end
+        GameTooltip.HasDataInstanceID = function(_, id) return id == 77 end; GameTooltip.RefreshDataNextUpdate = function() drawn = drawn + 1 end
+        tip(734); event("MODIFIER_STATE_CHANGED", "LCTRL", 1); equal(drawn, 0, "not for Ctrl"); event("MODIFIER_STATE_CHANGED", "LSHIFT", 1); equal(drawn, 1, "Shift opens it up")
+        shift = true; db.itemQuestsGuide = false; tip(734); event("MODIFIER_STATE_CHANGED", "LSHIFT", 0); equal(drawn, 2, "and letting go puts it back"); shift = false; db.itemQuestsGuide = true
+        tip(5); event("MODIFIER_STATE_CHANGED", "LSHIFT", 1); equal(drawn, 2, "not for an item with nothing to say")
+        tip(734); on = false; event("MODIFIER_STATE_CHANGED", "LSHIFT", 1); equal(drawn, 2, "or once it's gone")
+        GameTooltip.IsShown = isShown; IsShiftKeyDown = nil; ZGV.GetGuideByTitle = realGet; table.remove(ZGV.registeredguides)
         myLevel = 20; C_QuestLog.IsQuestFlaggedCompleted, ZGV.registeredguides = realDone, realGuides
     end
 end

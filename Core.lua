@@ -81,6 +81,8 @@ ns.DEFAULTS = {
     itemQuests = true,        -- on item tooltips; Forever
     itemQuestsGuide = true,
     itemQuestsDone = true,
+    itemQuestsAuction = true,
+    itemQuestsShift = true,
     items = true,
     itemSize = 26,
     itemSide = "auto",        -- auto | left | right
@@ -99,7 +101,7 @@ ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
     { version = "1.4.0", date = "2026-12-28", items = {
-        { title = "Is this for a quest?", text = "On WoW Forever, hover over an item to see which quest needs it, now or later on. Zygor adds how many, and which guide it's in. Once the quest is done, it says that too.", page = "Quests" },
+        { title = "Is this for a quest?", text = "On WoW Forever, hover over an item to see whether to keep it, and which quest it's for. Zygor adds how many, and whether it's coming up on your route. Quest all done? It says so, and whether the item can go on the auction house. Hold Shift for the details.", page = "Quests" },
     } },
     { version = "1.3.0", date = "2026-12-28", items = {
         { title = "Progress bars", text = "Objectives with something to count have a thin bar that fills as you go." },

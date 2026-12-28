@@ -9,8 +9,10 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Twenty Okra and no idea why. We've all been there.
 
-- On WoW Forever, hover over an item to see which quest needs it. That covers quests you're on, with your count, and ones you haven't reached yet. Got Zygor? You'll also see how many to keep, and which guide the quest is in.
-- When the quest is done, the tooltip says so. Each part has a switch under Quests, Controls in settings.
+- On WoW Forever, hover over an item to see whether to keep it. The answer sits beside Dovetail's name: Keep, Keep for later, Optional or Quests done. Underneath is which quest it's for, with your count.
+- Got Zygor? It follows your route through the guides, so you'll know what's coming up, how many it needs and which guide it's in.
+- Finished with those Green Hills pages? If the item isn't soulbound it says Auctionable. Make someone else's day, for a price.
+- Hold Shift for quest names and anything that didn't fit. Each part has a switch under Quests, Controls in settings.
 
 ## [1.3.0] - 2026-12-28
 
