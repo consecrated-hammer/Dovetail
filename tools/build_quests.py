@@ -103,7 +103,7 @@ def chain(quests):
     return firsts
 
 
-def wanted(att, extra, kept):
+def wanted(att, extra):
     """The quests each item is for: what they ask for, use, or hand over."""
     out = {}
     for item, quests in table(att, "ATT_QUESTITEMS").items():
@@ -112,8 +112,12 @@ def wanted(att, extra, kept):
         for quest, goals in objectives(source, name):
             for item in goals:
                 out.setdefault(item, set()).add(quest)
+    return out
+
+
+def needed(uses, kept):
     lines = []
-    for item, quests in sorted(out.items()):
+    for item, quests in sorted(uses.items()):
         quests = sorted(quests & kept)
         if quests:
             lines.append(f"{item}|{' '.join(map(str, quests))}")
@@ -139,7 +143,7 @@ def objectives(source, name):
         yield int(row[1]), [int(item) for one in lists for item in re.findall(r"(?<![\w\"])\d+(?![\w\"])", one)]
 
 
-def build(att, extra, ids):
+def build(att, extra, ids, handins=frozenset()):
     game = {int(row["ID"]) for row in csv.DictReader(io.StringIO(ids))}
     quests = table(att, "ATT_QUESTS")
     more = table(extra, "EXTRA_QUESTS")
@@ -170,7 +174,10 @@ def build(att, extra, ids):
     lines = []
     for quest, row in sorted(quests.items()):
         name = title(row[NAME])
-        if quest not in game or quest in gone or not name:
+        # The game's table only has quests it can mark as completed, so most
+        # repeatable ones aren't in it. Those stay if an item is for them.
+        real = quest in game or quest in handins and "r" in (row[FLAGS] or "")
+        if not real or quest in gone or not name:
             continue
         place = [f"{row[MAP]}", f"{row[X]:g}", f"{row[Y]:g}"] if row[MAP] and row[X] and row[Y] else ["", "", ""]
         first, need = firsts[quest]
@@ -223,10 +230,11 @@ def main():
     notice = re.search(r"^-- MIT License\n(?:--.*\n)+", att, re.M)
     if not notice:
         sys.exit("AllTheThings' licence notice has moved: find it before shipping its data")
-    lines = build(att, extra, ids)
+    uses = wanted(att, extra)
+    lines = build(att, extra, ids, set().union(*uses.values()))
     if len(lines) < LEAST:
         sys.exit(f"Only {len(lines)} quests: a source has changed shape")
-    items = wanted(att, extra, {int(line.split("|")[0]) for line in lines})
+    items = needed(uses, {int(line.split("|")[0]) for line in lines})
     if len(items) < LEAST_ITEMS:
         sys.exit(f"Only {len(items)} items: a source has changed shape")
     again, events = (" ".join(map(str, flagged(att, extra, letter))) for letter in "re")

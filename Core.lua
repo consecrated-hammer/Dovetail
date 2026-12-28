@@ -102,6 +102,7 @@ ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 local WHATS_NEW = {
     { version = "1.5.0", date = "2026-12-28", items = {
         { title = "How long's the wait?", text = "Finished before your party? Waiting on now shows how far along they are, like [7/8]." },
+        { title = "Lost Supplies, found", text = "On WoW Forever, item tooltips know about over 100 more items for quests you can repeat, and say Repeatable.", page = "Quests" },
     } },
     { version = "1.4.0", date = "2026-12-28", items = {
         { title = "Is this for a quest?", text = "On WoW Forever, hover over an item to see whether to keep it, and which quest it's for. Zygor adds how many, and whether it's coming up on your route. Quest all done? It says so, and whether the item can go on the auction house. Hold Shift for the details.", page = "Quests" },

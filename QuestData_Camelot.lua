@@ -140,6 +140,7 @@ ns.QuestData = [==[
 114|1429|43.3|65.7|A|||112||5||The Escape
 115|1433|28.4|49|A|||20||18||Shadow Magic
 116|1433|21.4|44|A|||||12||Dry Times
+117|1436|44.6|80.2|A|||||||Thunderbrew
 118|1433|25.9|47.3|A|||||14||The Price of Shoes
 119|1429|41.7|65.5|A|||118||13||Return to Verner
 120|1433|24.9|44.4|A|||||14||Messenger to Stormwind
@@ -272,6 +273,7 @@ ns.QuestData = [==[
 251|1431|71.9|46.5|A|||160||20||Translate Abercrombie's Note
 252|1431|72.6|47.7|A|||401||20||Translation to Ello
 253|1431|71.9|46.5|A|||252||20||Bride of the Embalmer
+254|1431|28.8|30.8|A|||||20||Digging Through the Dirt
 255|1432|34.6|44.5|A|||||15||Mercenaries
 256|1432|37.2|46.4|A|||||17||WANTED: Chok'sul
 257|1432|83.4|65.2|A|||||11||A Hunter's Boast
@@ -359,6 +361,7 @@ ns.QuestData = [==[
 346|1429|49.6|40.4|A|||347||20||Return to Kristoff
 347|1433|27|48.6|A|||345||20||Rethban Ore
 348|1434|27.6|76.7||||||40||Stranglethorn Fever
+349|1434|35.2|60.4||||||32||Stranglethorn Fever
 350|1453|78.3|70.7|A|||393||16||Look to an Old Friend
 351|||||||||43||Find OOX-17/TN!
 353|1453|59.7|33.8|A|||||9||Stormpike's Delivery
@@ -414,6 +417,7 @@ ns.QuestData = [==[
 407|1420|59.5|52.4|H|||365||4||Fields of Grief
 408|1420|61.2|50.8|H|||355||7||The Family Crypt
 409|1420|68.2|42|H|||366||5||Proving Allegiance
+410|1420|66.6|44.8|H|||||5||The Dormant Shade
 411|1420|68.2|42|H|||409||5||The Prodigal Lich Returns
 412|1426|45.8|49.2|A|||||7||Operation Recombobulation
 413|1426|30.2|45.8|A|||315||8||Shimmer Stout
@@ -575,6 +579,7 @@ ns.QuestData = [==[
 576|1434|28.6|75.9||||595||37||Keep An Eye Out
 577|1434|28.2|77.6||||575||31||Some Assembly Required
 578|1434|27.2|76.9|A|||616||32||The Stone of the Tides
+579|1453|75.2|30.2|A|||||1||Stormwind Library
 580|1434|27.1|77.5||||||40||Whiskey Slim's Lost Grog
 581|1434|32.2|27.8|H|||||30||Hunt for Yenniku
 582|1434|32.2|27.8|H|||581||30||Headhunting
@@ -588,6 +593,7 @@ ns.QuestData = [==[
 590|1420|38.2|56.6|H|||8||1||A Rogue's Deal
 591|1434|32.2|27.8|H|||589||30||The Mind's Eye
 592|1434|32.2|27.8|H|||591||30||Saving Yenniku
+593|1434|39|58.2|H|||||30||Filling the Soul Gem
 594|||||||||45||Message in a Bottle
 595|1434|28.1|76.2||||||37||The Bloodsail Buccaneers
 596|1434|32.2|27.8|H|||||30||Bloody Bone Necklaces
@@ -610,6 +616,7 @@ ns.QuestData = [==[
 615|||||||8552||||The Captain's Cutlass
 616|1434|26.9|77.2|A|||||32||The Haunted Isle
 617|1434|27.4|76.8||||||38||Akiris by the Bundle
+619|1434|32.5|82||||||35||Enticing Negolash
 620|||||||||||The Monogrammed Sash
 621|1434|27.1|77.2||||||35||Zanzil's Secret
 622|1434|26.9|77.2|A|||627||32||Return to Corporal Kaleb
@@ -765,6 +772,7 @@ ns.QuestData = [==[
 776|1456|59.8|51.6|H|||775||3||Rites of the Earthmother
 777|1418|25.8|44.4||||734||35||This Is Going to Be Hard
 778|1418|25.8|45||||777||35||This Is Going to Be Hard
+779|1418|81.5|49.9||||||40||Seal of the Earth
 780|1412|44.5|77.5|H|||750||1||The Battleboars
 781|1412|59.9|82.1|H|||||1||Attack on Camp Narache
 782|1418|2.8|45.8|H|||||40||Broken Alliances
@@ -778,18 +786,21 @@ ns.QuestData = [==[
 792|1411|42.9|69.1|H|1 2 3 4 5 7 8 11||||2||Vile Familiars
 793|1418|2.8|45.8|H|||782||40||Broken Alliances
 794|1411|42.8|69|H|||792 1499||1||Burning Blade Medallion
+795|1418|81.5|49.9||||||40||Seal of the Earth
 804|1411|40.6|62.6|H|||790||1||Sarkoth
 805|1411|42.8|69|H|||794||1||Report to Sen'jin Village
 806|1411|52.2|43.2|H|||823||4||Dark Storms
 808|1411|56|74.6|H|||805||4||Minshina's Skull
 809|1454|49.6|50.4|H|||829||4||Ak'Zeloth
 812|1411|41.5|18.6|H|||||7||Need for a Cure
+813|1454|47|53.4|H|||||7||Finding the Antidote
 815|1411|51.1|42.5|H|||||6||Break a Few Eggs
 816|1411|43.1|30.2|H|||||8||Lost But Not Forgotten
 817|1411|56|73.9|H|||||5||Practical Prey
 818|1411|55.8|74.4|H|||||5||A Solvent Spirit
 819|1413|37.9|16.1|H|||||11||Chen's Empty Keg
 821|1413|62.3|38.4|H|||819||11||Chen's Empty Keg
+822|1413|62.3|38.4|H|||821||11||Chen's Empty Keg
 823|1411|56|74.6|H|||805||4||Report to Orgnil
 824|1440|73.6|60|H|||1918||23||Je'neu of the Earthen Ring
 825|1411|52|43.4|H|||784||3||From The Wreckage....
@@ -807,6 +818,7 @@ ns.QuestData = [==[
 837|1411|52|43.4|H|||||6||Encroachment
 838|1420|83.1|68.9|H|||5098||55|Scholomance|Scholomance
 840|1411|50.8|43.5|H|||||10||Conscript of the Horde
+841|1446|52.4|28.4|H|||379||38||Another Power Source?
 842|1413|62.3|19.4|H|||||10||Crossroads Conscription
 843|1413|46.1|76.4|H|||||17||Gann's Reclamation
 844|1413|52.2|31|H|||||10||Plainstrider Menace
@@ -852,6 +864,7 @@ ns.QuestData = [==[
 886|1456|78.6|28.6|H|||||10||The Barrens Oases
 887|1413|62.7|36.2||||||9||Southsea Freebooters
 888|1413|62.7|36.2||||892||9||Stolen Booty
+889|1413|44.5|59.3|H|||5052||14||Spirit of the Wind
 890|1413|62.7|36.2||||887||9||The Missing Shipment
 891|1413|62.3|39|H|||||13||The Guns of Northwatch
 892|1413|63.4|38.5||||890||9||The Missing Shipment
@@ -882,6 +895,7 @@ ns.QuestData = [==[
 922|1438|60.8|68.4|A|||918||4||Rellian Greenspyre
 923|1457|38.2|21.6|A|||922||4||Tumors
 924|1413|62.4|20|H|||809||9||The Demon Seed
+926|1413|62.4|20|H|||||9||Flawed Power Stone
 928|1438|59|39.4|A|||921||1||Crown of the Earth
 929|1438|56.2|61.7|A|||928||1||Crown of the Earth
 930|1438|42.6|76.1|A|||||4||The Glowing Fruit
@@ -942,7 +956,9 @@ ns.QuestData = [==[
 992|1446|50.2|27.5||||||38||Gadgetzan Water Survey
 993|1439|39.4|43.5|A|||986||10||A Lost Master
 994|1439|45|85.4|A|||993||10||Escape Through Force
+996|1448|57.5|20||||||48||Corrupted Windblossom
 997|1438|56|57.8|A|||||4||Denalan's Earth
+998|1448|55.8|7||||||48||Corrupted Windblossom
 1000|1456|41.4|54.2|H|||||54||The New Frontier
 1001|1439|36.7|46.3|A|||983||7||Buzzbox 411
 1002|1439|42|28.7|A|||1001||7||Buzzbox 323
@@ -1118,6 +1134,7 @@ ns.QuestData = [==[
 1188|1441|80.3|76.1||||1187||29||Safety First
 1189|1446|50.9|27||||1188||29||Safety First
 1190|1441|80.2|75.9||||1137||29||Keeping Pace
+1192|1441|80|75.8||||1194||29||Indurium Ore
 1194|1441|77.2|77.4||||1190||29||Rizzle's Schematics
 1195|1456|55|51.3|H|||||20||The Sacred Flame
 1196|1456|55|51.3|H|||1195||20||The Sacred Flame
@@ -1223,6 +1240,7 @@ ns.QuestData = [==[
 1420|1418|6.5|47.2|H|||||30||Report to Helgrum
 1421|1435|26.8|59.8|A|||1396||30||The Lost Caravan
 1422|1435|81.3|81|H|||699||35||Threat From the Sea
+1423||||A|||||30||The Lost Supplies
 1424|1435|48|54.8|H|||||38||Pool of Tears
 1425|1435|26.8|59.8|A|||1398||30||Deliver the Shipment
 1426|1435|83.8|80.4|H|||1422||35||Threat From the Sea
@@ -1240,6 +1258,7 @@ ns.QuestData = [==[
 1438|1443|66.4|11.8|A|||1465||30||Vahlarriel's Search
 1439|1443|54.8|26.2|A|||1438||30||Search for Tyranis
 1440|1443|54.8|26.2|A|||1439||30||Return to Vahlarriel
+1442|1439|37.4|40.2|A|2|1 3|1653||20|Dungeon|Seeking the Kor Gem
 1444|1425|33.6|75.2|H|||1429||38||Return to Fel'Zerul
 1445|1435|48|54.8|H|||1444||38|The Temple of Atal'hakkar|The Temple of Atal'Hakkar
 1446|1425|33.6|75.2||||||38|The Temple of Atal'hakkar|Jammal'an the Prophet
@@ -1298,6 +1317,7 @@ ns.QuestData = [==[
 1511|1442|73.2|95|H|9|2 5 6 8|1510||20||Ken'zigla's Draught
 1512|1413|43.2|47.8|H|9|2 5 6 8|1515||20||Love's Gift
 1513|1454|48.2|45.6|H|9||1512||20||The Binding
+1514|1448|55.2|23.5||||||48||Corrupted Windblossom
 1515|1413|44.6|59.2|H|9|2 5 6 8|1511||20||Dogran's Captivity
 1516|1411|42.4|69|H|7||||4||Call of Earth
 1517|1411|42.4|69|H|7||1516||4||Call of Earth
@@ -1344,6 +1364,7 @@ ns.QuestData = [==[
 1652|1436|41.9|88.8|A|2|1 3|1651||20||The Tome of Valor
 1653|1453|50.5|47.5|A|2|1 3|1652||20|Dungeon|The Test of Righteousness
 1654|1426|52.6|36.8|A|2|1 3|1653||20|Dungeon|The Test of Righteousness
+1655|1432|36|45|A|2|1 3|||20||Bailor's Ore Shipment
 1656|1412|39.2|81.3|H|||||1||A Task Unfinished
 1657|1420|55.6|69.9|H|||||25||Stinking Up Southshore
 1658|1424|50|57.2|A|||||25||Crashing the Wickerman Festival
@@ -1382,6 +1403,7 @@ ns.QuestData = [==[
 1711|1457|59.2|45.4|A|1||1710||20||Mathiel's Armor
 1712|1416|80.4|66.8||1||||30||Cyclonian
 1713|1416|80.4|66.8||1||1712||30||The Summoning
+1714|1416|80.4|66.8||1||||30||Essence of the Exile
 1715|1455|47.6|9.6|A|9|1 7|||10||The Slaughtered Lamb
 1716|1453|39.2|85.2|A|9|1 7|||20||Devourer of Souls
 1717|1455|47.6|9.6|A|9|1 7|||20||Gakin's Summons
@@ -1402,6 +1424,8 @@ ns.QuestData = [==[
 1786|1453|49.5|44.9|A|2|1|1781||12||The Tome of Divinity
 1787|1429|72.6|51.6|A|2|1|1786||12||The Tome of Divinity
 1788|1453|49.5|44.9|A|2|1|1787||12||The Tome of Divinity
+1789|1455|27.4|12|A|2|3|||12||The Symbol of Life
+1790|1453|50.5|47.5|A|2|1|||12||The Symbol of Life
 1791|1413|68.6|49||1||1719||30||The Windwatcher
 1792|1416|80.5|66.9||1||1713||30||Whirlwind Weapon
 1795|1413|62.6|35.4||9||1804 1805||30||The Binding
@@ -1437,6 +1461,7 @@ ns.QuestData = [==[
 1859|1411|52|43.7|H|4|2|||10||Therzok
 1860|1429|43.3|66.2|A|8||||10||Speak with Jennea
 1861|1453|49.5|85.8|A|8||||10||Mirror Lake
+1878|1446|52.4|28.4||||1707||40||Water Pouch Bounty
 1879|1426|47.4|52|A|8||||10||Speak with Bink
 1880|1455|27.3|8.3|A|8||||10||Mage-tastic Gizmonitor
 1881|1420|61.8|52.4|H|8|5 8|||10||Speak with Anastasia
@@ -1556,13 +1581,19 @@ ns.QuestData = [==[
 2518|1457|36.4|86|A|||||5||Tears of the Moon
 2519|1457|29|45.4|A|||||5||The Temple of the Moon
 2520|1457|36.4|86|A|||2518||5||Sathrah's Sacrifice
+2523|1448|48.3|75.6||||||48||Corrupted Songflower
 2541|1438|45|61.4|A|||||3||The Sleeping Druid
 2561|1438|44.9|61.6|A|||2541||3||Druid of the Claw
 2581|1419|50.6|14.2||||||45||Snickerfang Jowls
+2582|1419|50.6|14.2||||2581||45||Rage of Ages
 2583|1419|50.6|14.2||||||45||A Boar's Vitality
+2584|1419|50.6|14.2||||2583||45||Spirit of the Boar
 2585|1419|50.6|14.2||||||45||The Decisive Striker
+2586|1419|50.6|14.2||||2585||45||Salt of the Scorpok
 2601|1419|50.6|14.3||||||45||The Basilisk's Bite
+2602|1419|50.6|14.3||||2601||45||Infallible Mind
 2603|1419|50.6|14.3||||||45||Vulture's Vigor
+2604|1419|50.6|14.3||||2603||45||Spiritual Domination
 2605|1446|51.8|28.6||||||44||The Thirsty Goblin
 2606|1446|51.8|28.6||||2605||44||In Good Taste
 2607|1453|78.3|70.7|A|4||2359||20||The Touch of Zanzil
@@ -1583,6 +1614,10 @@ ns.QuestData = [==[
 2744|1435|34.3|66.2||||2743||45||The Demon Hunter
 2745|1453|66|74.1|A|||350||16||Infiltrating the Castle
 2746|1453|73.2|35.7|A|||2745||16||Items of Some Consequence
+2747|1446|52.2|26.8||||2741||42||An Extraordinary Egg
+2748|1446|52.2|26.8||||2741||42||A Fine Egg
+2749|1446|52.2|26.8||||2741||42||An Ordinary Egg
+2750|1446|52.2|26.8||||2741||42||A Bad Egg
 2751|1454|79.4|22.4|H|||||32||Barbaric Battlements
 2752|1454|79.4|22.4|H|||2751||32||On Iron Pauldrons
 2753|1454|79.4|22.4|H|||2752||32||Trampled Under Foot
@@ -1649,8 +1684,10 @@ ns.QuestData = [==[
 2875|1446|51.9|27||||||40||WANTED: Andre Firebeard
 2876|||||||||40||Ship Schedules
 2877|1425|14.8|44.6|A|||||40||Skulk Rock Clean-up
+2878|1448|63.3|22.6||||||48||Corrupted Songflower
 2879|1444|31.8|45.4|A|||2943||42||The Stave of Equinex
 2880|1425|14.8|44.6|A|||||40||Troll Necklace Bounty
+2882|1446|55.4|92.2||||||40||Cuergo's Gold
 2902|1444|74.8|42.6|H|||2863||39||Woodpaw Investigation
 2903|1444|71.6|55.9|H|||2902||39||The Battle Plans
 2904|||||||||20|Gnomeregan|A Fine Mess
@@ -1685,6 +1722,7 @@ ns.QuestData = [==[
 2950|1454|75.8|25.2|H|||2949||28|Gnomeregan|Nogg's Ring Redo
 2951|||||||||25|Gnomeregan|The Sparklematic 5200!
 2952|||||||2951||25|Gnomeregan|The Sparklematic 5200!
+2953|||||||2952||25|Gnomeregan|More Sparklematic Action
 2954|1446|37.7|81.5||||2946 2966||45|Uldaman|The Stone Watcher
 2962|1426|45.8|49.2|A|||2926||20|Gnomeregan|The Only Cure is More Green Glow
 2963|1455|69.8|18.4|A|||2439||45|Uldaman|Portents of Uldum
@@ -1792,6 +1830,7 @@ ns.QuestData = [==[
 3341|1458|74|32.8|H|||||37|Razorfen Downs|Bring the End
 3361|1426|28.6|67.8|A|||||3||A Refugee's Quandary
 3362|1446|51.6|26.8||||||45||Thistleshrub Valley
+3363|1448|63.9|6.1||||||48||Corrupted Songflower
 3364|1426|25|76|A|||||4||Scalding Mornbrew Delivery
 3365|1426|28.8|66.4|A|||3364||4||Bring Back the Mug
 3367|1427|63.8|60.8|A|||||40||Suntara Stones
@@ -1829,6 +1868,7 @@ ns.QuestData = [==[
 3463|1427|39.1|39.1||||3462||40||Set Them Ablaze!
 3481|1427|39|38.9||||3463||40||Trinkets...
 3501|1419|51.8|35.6||||||45||Everything Counts In Large Amounts
+3502|1419|51.8|35.6||||3501||45||One Draenei's Junk...
 3505|1447|22.2|51.4|H|||3504||44||Betrayed
 3508|1447|60.8|66.4||||3141||45||Breaking the Ward
 3509|1447|60.8|66.4||||3508||45||The Name of the Beast
@@ -1904,8 +1944,11 @@ ns.QuestData = [==[
 3789|1453|60.4|75.3|A|||||47||Assisting Arch Druid Staghelm
 3790|1455|18.1|51.5|A|||||47||Assisting Arch Druid Staghelm
 3791|1444|32.4|43.8|A|||||47||The Mystery of Morrowgrain
+3792|1444|32.4|43.8|A|||3791||47||Morrowgrain to Feathermoon Stronghold
 3801|1428|29|28.9||||||48|Blackrock Depths|Dark Iron Legacy
 3802|1428|29|28.9||||3801||48|Blackrock Depths|Dark Iron Legacy
+3803|1457|35.2|8|A|||3785||47||Morrowgrain to Darnassus
+3804|1456|70.8|33.8|H|||3786||47||Morrowgrain to Thunder Bluff
 3821|1418|3.4|48|H|||||48||Dreadmaul Rock
 3822|1428|79.8|45.4|H|||3821||48||Krom'Grul
 3823|1428|84.6|68.8|A|||||48||Extinguish the Firegut
@@ -1951,6 +1994,7 @@ ns.QuestData = [==[
 4021|1413|45.3|28.4|H|||852||11||Counterattack!
 4022|1428|95.1|31.6||||3481||52|Blackrock Depths|A Taste of Flame
 4024|1428|95.1|31.6||||4022 4023|1|42|Blackrock Depths|A Taste of Flame
+4041|1444|45.1|25.6||||||47||The Videre Elixir
 4061|1418|3|47.8|H|||||52|Blackrock Depths|The Rise of the Machines
 4062|1418|3|47.8|H|||4061||52|Blackrock Depths|The Rise of the Machines
 4063|1418|25.9|44.9|H|||4062||52|Blackrock Depths|The Rise of the Machines
@@ -1960,6 +2004,21 @@ ns.QuestData = [==[
 4084|1448|51.2|81.6||||3942||47||Silver Heart
 4101|1448|54.1|86.8|A|||||48||Cleansing Felwood
 4102|1448|46.7|83.1|H|||||48||Cleansing Felwood
+4103|1448|54.2|86.7|A|||5882||48||Salve via Hunting
+4104|1448|54.2|86.7|A|||5883||48||Salve via Mining
+4105|1448|54.2|86.7|A|||5884||48||Salve via Gathering
+4106|1448|54.2|86.7|A|||5885||48||Salve via Skinning
+4108|1448|46.8|83|H|||5887||48||Salve via Hunting
+4109|1448|46.8|83|H|||5888||48||Salve via Mining
+4110|1448|46.8|83|H|||5889||48||Salve via Gathering
+4111|1448|46.8|83|H|||5890||48||Salve via Skinning
+4113|1448|52.9|87.8||||||48||Corrupted Songflower
+4114|1448|55.8|10.5||||||48||Corrupted Songflower
+4115|1448|50|80||||||48||Corrupted Windblossom
+4116|1448|50.6|13.9||||||48||Corrupted Songflower
+4117|1448|40.2|85.2||||||48||Corrupted Whipper Root
+4118|1448|34.4|52.2||||||48||Corrupted Songflower
+4119|1448|40.7|78.3||||||48||Corrupted Night Dragon
 4120|1444|76|43.8|H|||||47||The Strength of Corruption
 4121|1428|40.2|34.2|H|||4122||52|Blackrock Depths|Precarious Predicament
 4122|1418|5.9|47.6|H|||4082||52|Blackrock Depths|Grark Lorkrub
@@ -1993,6 +2052,8 @@ ns.QuestData = [==[
 4185|1453|80.2|38.4|A|||4184||48|Blackrock Depths|The True Masters
 4186|1453|80.2|38.4|A|||4185||48|Blackrock Depths|The True Masters
 4201|||||||||50|Blackrock Depths|The Love Potion
+4221|1448|39|59.1||||||48||Corrupted Windblossom
+4222|1448|34.4|48.8||||||48||Corrupted Windblossom
 4223|1433|24.9|44.4|A|||4186||48|Blackrock Depths|The True Masters
 4224|1428|84.7|69|A|||4223||48|Blackrock Depths|The True Masters
 4241|1428|84.7|69|A|||4224||48|Blackrock Depths|Marshal Windsor
@@ -2031,16 +2092,37 @@ ns.QuestData = [==[
 4324|1446|67|24||||||48|Blackrock Depths|Yuka Screwspigot
 4341|1455|39.1|56.2|A|||3701||50|Blackrock Depths|Kharan Mighthammer
 4342||||A|||4341||50|Blackrock Depths|Kharan's Tale
+4343|1448|38.8|21.9||||||48||Corrupted Windblossom
 4361||||A|||4342||50|Blackrock Depths|The Bearer of Bad News
 4362|1455|39.1|56.2|A|||4361||50|Blackrock Depths|The Fate of the Kingdom
 4363||||A|||4362||50|Blackrock Depths|The Princess's Surprise
+4381|1449|56.6|12.5||||4321||47||Crystal Restore
+4382|1449|77.3|50||||4321||47||Crystal Force
+4383|1449|23.5|50||||4321||47||Crystal Ward
+4384|1449|23.5|50||||4321||47||Crystal Yield
+4385|1449|56.6|12.5||||4321||47||Crystal Charge
+4386|1449|77.3|50||||4321||47||Crystal Spire
+4401|1448|46|85.2||||||48||Corrupted Songflower
 4402|1411|42.6|67.2|H|||788||1||Galgar's Cactus Apple Surprise
+4403|1448|45.4|18.3||||||48||Corrupted Windblossom
 4421|1448|51.4|81.5|A|||||49||The Corruption of the Jadefire
 4441|1448|51.4|81.5|A|||939||49||Felbound Ancients
 4442|1448|51.2|81.6|A|||4441||49||Purified!
+4443|1448|50.6|18.2||||||48||Corrupted Whipper Root
+4444|1448|49.4|12.2||||||48||Corrupted Whipper Root
+4445|1448|40.7|19.2||||||48||Corrupted Whipper Root
+4446|1448|43|46.9||||||48||Corrupted Whipper Root
+4447|1448|50.6|30.4||||||48||Corrupted Night Dragon
+4448|1448|42.5|13.9||||||48||Corrupted Night Dragon
 4449|1427|65.5|62.2||||||43||Caught!
 4450|1427|65.5|62.2||||4449||43||Ledger from Tanaris
 4451|1427|65.6|62.5||||||43||The Key to Freedom
+4461|1448|34.1|60.3||||||48||Corrupted Whipper Root
+4462|1448|35.1|59||||||48||Corrupted Night Dragon
+4464|1448|40.2|56.6||||||48||Corrupted Songflower
+4465|1448|40.1|44.4||||||48||Corrupted Songflower
+4466|1448|36.5|61.9||||||48||Corrupted Windblossom
+4467|1448|44.8|41.7||||||48||Corrupted Windblossom
 4485|1453|49.6|49.9|A|2|1 3|||40||The Tome of Nobility
 4486|1455|23.6|6.6|A|2|1 3|||40||The Tome of Nobility
 4487|1455|50.2|6|A|9||||40||Summon Felsteed
@@ -2068,14 +2150,18 @@ ns.QuestData = [==[
 4513|1455|75.4|23.4|A|||4512||40||A Little Slime Goes a Long Way
 4521|1448|34.6|52.6|H|||||52||Wild Guardians
 4542|1441|32.2|22.2|H|||||23||Message to Freewind Post
+4561|1458|47.7|73.3|H|||||48||Testing for Impurities - Un'Goro Crater
 4581|1440|34.7|48.9|A|||||24||Kayneth Stillwind
 4601|||||||||25|Gnomeregan|The Sparklematic 5200!
 4602|||||||||25|Gnomeregan|The Sparklematic 5200!
+4603|||||||4605||25|Gnomeregan|More Sparklematic Action
+4604|||||||4606||25|Gnomeregan|More Sparklematic Action
 4605|||||||4601||25|Gnomeregan|The Sparklematic 5200!
 4606|||||||4602||25|Gnomeregan|The Sparklematic 5200!
 4621|1434|30.6|90.6||||||55||Avast Ye, Admiral!
 4641|1411|43.2|68.4|H|||||1||Your Place In The World
 4642|1458|47.6|73|H|||4294 4293||48||Melding of Influences
+4661|1458|47.7|73.3|H|||||48||Testing for Corruption - Felwood
 4681|1439|36.6|45.6|A|||3524||11||Washed Ashore
 4701|1428|85.6|69|A|||||55|Blackrock Spire|Put Her Down
 4721|1448|34.6|52.6|H|||4741||52||Wild Guardians
@@ -2119,6 +2205,13 @@ ns.QuestData = [==[
 4786|1413|62.4|35.4||9||4784||31||The Completed Robe
 4787|1446|67|22.4||||3527||40|Zul'Farrak|The Ancient Egg
 4788|1446|66.8|24||||5065||40|Blackrock Spire|The Final Tablets
+4801|1452|61.8|38.2||||975||55||Frostsaber E'ko
+4802|1452|61.8|38.2||||975||55||Winterfall E'ko
+4803|1452|61.8|38.2||||975||55||Shardtooth E'ko
+4804|1452|61.8|38.2||||975||55||Chillwind E'ko
+4805|1452|61.8|38.2||||975||55||Ice Thistle E'ko
+4806|1452|61.8|38.2||||975||55||Frostmaul E'ko
+4807|1452|61.8|38.2||||975||55||Wildkin E'ko
 4808|1428|65.2|23.8||||4726||50||Felnok Steelspring
 4809|1452|61.6|38.6||||4808||50|Blackrock Spire|Chillwind Horns
 4810|1452|61.6|38.6||||4809||50||Return to Tinkee
@@ -2155,8 +2248,10 @@ ns.QuestData = [==[
 4967|1454|48.4|45.6|H|9||||35||Knowledge of the Orb of Orahil
 4968|1453|39.6|84.6|A|9||||35||Knowledge of the Orb of Orahil
 4969|1458|86|15.6|H|9||||35||Knowledge of the Orb of Orahil
+4970|1452|49.8|9.8|A|||||58||Frostsaber Provisions
 4971|1422|39.4|66.8||||||53||A Matter of Time
 4972|1422|39.4|66.8||||4971||53||Counting Out Time
+4973|1422|39.4|66.8||||4972||53||Counting Out Time
 4974|1454|32|37.8|H|||4941||55|Blackrock Spire|For The Horde!
 4975|1413|62.4|35.4||9||4976 4963||35||The Completed Orb of Noh'Orahil
 4976|1445|46|57||9||4961||35||Returning the Cleansed Orb
@@ -2173,6 +2268,11 @@ ns.QuestData = [==[
 5022|1422|38.7|55.2|A|||5021||50||Better Late Than Never
 5023|1422|38.7|55.2|H|||5021||50||Better Late Than Never
 5041|1413|51.5|30.9|H|||871||9||Supplies for the Crossroads
+5042|1413|44.5|59.3|H|||5052||14||Agamaggan's Strength
+5043|1413|44.5|59.3|H|||5052||14||Agamaggan's Agility
+5044|1413|44.5|59.3|H|||5052||14||Wisdom of Agamaggan
+5045|1413|44.5|59.3|H|||5052||14||Rising Spirit
+5046|1413|44.5|59.3|H|||5052||14||Razorhide
 5047|||||||||57|Blackrock Spire|Pip Quickwit, At Your Service!
 5048|1453|57.3|48.1|A|||5022||50||Good Natured Emma
 5049|1458|69.6|43.6|H|||5023||50||The Jeremiah Blues
@@ -2184,11 +2284,15 @@ ns.QuestData = [==[
 5056|1452|61.8|38.4|H|||5055||53||Shy-Rotam
 5057|1452|61.8|38.4|H|||5056||53||Past Endeavors
 5058|1422|47.8|50.7||||||52||Mrs. Dalson's Diary
+5059|1422|48.2|49.6||||||52||Locked Away
 5060|1422|47.4|49.7||||||52||Locked Away
 5061|1450|56.2|30.6|A|11|4|272||16||Aquatic Form
 5062|1441|21.6|32.3|H|||4865||24||Sacred Fire
+5063|1452|61|38.8||||5047||57|Blackrock Spire|Cap of the Scarlet Savant
 5064|1441|45.6|50.8|H|||4841||24||Grimtotem Spying
 5065|1446|66.8|24||||3528||40|Blackrock Spire|The Lost Tablets of Mosh'aru
+5067|1452|61|38.8||||5047||57|Blackrock Spire|Leggings of Arcana
+5068|1452|61|38.8||||5047||57|Blackrock Spire|Breastplate of Bloodthirst
 5081|1428|84.6|68.8|A|||5002||55|Blackrock Spire|Maxwell's Mission
 5082|1452|31.2|45.2||||||52||Threat of the Winterfall
 5083|||||||||52||Winterfall Firewater
@@ -2209,6 +2313,7 @@ ns.QuestData = [==[
 5102|1428|84.6|68.8|A|||5089||55|Blackrock Spire|General Drakkisath's Demise
 5103|||||||||55|Blackrock Spire|Hot Fiery Death
 5121|1452|31.2|45.2||||5087||52||High Chief Winterfall
+5122|||||||||48|Stratholme|The Medallion of Faith
 5123|1452|69.6|38.2||||5087||52||The Final Piece
 5124|1452|61|38.8||||5103||55|Blackrock Spire|Fiery Plate Gauntlets
 5125|||||||5122||48|Stratholme|Aurius' Reckoning
@@ -2224,6 +2329,7 @@ ns.QuestData = [==[
 5147|1441|46|50.9|H|||||25||Wanted - Arnak Grimtotem
 5148|1434|36.6|34.2|H|||2860||40||Tribal Leatherworking
 5149|1423|31.1|78||||5142 5601|1|50||Pamela's Doll
+5150|1449|43.6|7.2||||||47||Dadanga is Hungry!
 5151|1441|21.4|32.5|H|||||24||Hypercapacitor Gizmo
 5152|1423|31.1|78||||5149||50||Auntie Marlene
 5153|1422|49.2|78.4||||5152||50||A Strange Historian
@@ -2255,12 +2361,16 @@ ns.QuestData = [==[
 5215|1422|42.7|84|A|||5092||50||The Scourge Cauldrons
 5216|1422|43|84.5|A|||5215||50||Target: Felstone Field
 5217|1422|37.2|56.8|A|||5216||50||Return to Chillwind Camp
+5218|1422|37.2|56.9||||5216 5229||50||Felstone Field Cauldron
 5219|1422|43|84.5|A|||5217||50||Target: Dalson's Tears
 5220|1422|46.2|51.9|A|||5219||50||Return to Chillwind Camp
+5221|1422|46.2|52||||5219 5231||50||Dalson's Tears Cauldron
 5222|1422|43|84.5|A|||5220||50||Target: Writhing Haunt
 5223|1422|53|65.6|A|||5222||50||Return to Chillwind Camp
+5224|1422|53|65.7||||5222 5233||50||Writhing Haunt Cauldron
 5225|1422|43|84.5|A|||5223||50||Target: Gahrron's Withering
 5226|1422|62.5|58.5|A|||5225||50||Return to Chillwind Point
+5227|1422|62.5|58.6||||5225 5235||50||Gahrron's Withering Cauldron
 5228|1422|26.5|56|H|||5096||50||The Scourge Cauldrons
 5229|1422|26.4|59.1|H|||5228||50||Target: Felstone Field
 5230|1422|37.2|56.8|H|||5229||50||Return to the Bulwark
@@ -2309,6 +2419,7 @@ ns.QuestData = [==[
 5386|1443|55.4|55.8|H|||||32||Catch of the Day
 5401|1422|43|83.5||||||50||Argent Dawn Commission
 5405|1422|26.6|55.5||||||50||Argent Dawn Commission
+5421|1443|22.4|73|H|||||25||Fish in a Bucket
 5441|1411|44.6|68.6|H|||||3||Lazy Peons
 5461|1422|70.6|74.1||||5384||57|Scholomance|The Human, Ras Frostwhisper
 5462|1422|70.6|74.1||||5461||57|Scholomance|The Dying, Ras Frostwhisper
@@ -2324,6 +2435,9 @@ ns.QuestData = [==[
 5504|1422|26.6|55.2|H|||||55||Mantles of the Dawn
 5505|1422|42.7|83.8|A|||5803||55||The Key to Scholomance
 5507|1422|42.8|83.7|A|||||55||Mantles of the Dawn
+5508|1423|71.6|50.1||||||50||Corruptor's Scourgestones
+5509|1423|71.6|50.1||||||50||Invader's Scourgestones
+5510|1423|71.6|50.1||||||50||Minion's Scourgestones
 5511|1422|26.5|56|H|||5804||55||The Key to Scholomance
 5513|1423|71.8|50.2||||||55||Mantles of the Dawn
 5514|1422|26.7|56.3|H|||964||55||Mold Rhymes With...
@@ -2348,6 +2462,7 @@ ns.QuestData = [==[
 5545|1429|81.4|66.1|A|||||5||A Bundle of Trouble
 5561|1443|60.8|61.8||||||30||Kodo Roundup
 5581|1443|25.8|68.2|H|||5381||32||Portals of the Legion
+5582|||||||5529||55|Scholomance|Healthy Dragon Scale
 5601|1452|61.2|39||||||50||Sister Pamela
 5621|1438|55.6|56.8|A|5|4|||5||Garments of the Moon
 5622|1438|59.2|40.4|A|5|4|||5||In Favor of Elune
@@ -2434,6 +2549,8 @@ ns.QuestData = [==[
 5889|1448|46.8|83|H|||4102||48||Salve via Gathering
 5890|1448|46.8|83|H|||4102||48||Salve via Skinning
 5891|1448|46.8|83|H|||4102||48||Salve via Disenchanting
+5892|1459|43.1|17.6|A|||||51||Irondeep Supplies
+5893|1459|46.6|84.2|H|||||51||Coldtooth Supplies
 5901|1420|83.3|72.3|H|||||48||A Plague Upon Thee
 5902|1420|83.3|72.3|H|||5901||48||A Plague Upon Thee
 5903|1422|43.4|84.8|A|||||48||A Plague Upon Thee
@@ -2589,6 +2706,9 @@ ns.QuestData = [==[
 6542|1442|73.2|94.9|H|||||17||Report to Kadrak
 6543|1413|48.1|5.4|H|||6541 6542|1|17||The Warsong Reports
 6544|1440|68.2|75.2|H|||||20||Torek's Assault
+6545|1440|12.2|34.2|H|||||17||Warsong Runner Update
+6546|1440|83.6|51.4|H|||||17||Warsong Outrider Update
+6547|1440|71|68.2|H|||||17||Warsong Scout Update
 6548|1413|35.2|27.8|H|||||12||Avenge My Village
 6561||||H|||||18|Blackfathom Deeps|Blackfathom Villainy
 6562|1442|47.3|64.4|H|||||17|Blackfathom Deeps|Trouble in the Deeps
@@ -2601,6 +2721,7 @@ ns.QuestData = [==[
 6569|1422|50.8|77.8|H|||6568||55|Blackrock Spire|Oculus Illusions
 6570|1422|50.8|77.8|H|||6569||55|Blackrock Spire|Emberstrife
 6571|1440|71.4|67.6|H|||||22||Warsong Supplies
+6581|1440|73|61.4|H|||||22||Warsong Saw Blades
 6582|1445|56.8|87.4|H|||6570||55|Blackrock Spire|The Test of Skulls, Scryer
 6583|1445|56.8|87.4|H|||6570||55|Blackrock Spire|The Test of Skulls, Somnus
 6584|1445|56.8|87.4|H|||6570||55|Blackrock Spire|The Test of Skulls, Chronalis
@@ -2627,26 +2748,43 @@ ns.QuestData = [==[
 6661||||A|||||10||Deeprun Rat Roundup
 6662||||A|||6661||10||Me Brother, Nipsy
 6681|||||4||||24||The Manor, Ravenholdt
+6701|1416|85.2|79.4||4||6681||24||Syndicate Emblems
 6721|1455|69.8|83.6|A|3|4|||10||The Hunter's Path
 6722|1426|45.8|53|A|3|4|||10||The Hunter's Path
+6741|1459|49.5|82.7|H|||7224||51||More Booty!
 6761|1457|34.8|8.8|A|||1015 1019 1047|1|54||The New Frontier
 6762|1457|35.2|8|A|||6761||54||Rabine Saturna
+6781|1459|43.5|15.5|A|||7223||51||More Armor Scraps
+6801|1459|50.1|85.1|H|||||51||Lokholar the Ice Lord
+6825|1459|50|32|H|||||51||Call of Air - Guse's Fleet
+6826|1459|54.2|25.4|H|||||51||Call of Air - Jeztor's Fleet
+6827|1459|45.1|14|H|||||51||Call of Air - Mulverick's Fleet
 6844|1451|81.8|18.8||||1126||54||Umber, Archivist
 6845|1450|47.8|39.5||||6844||54||Uncovering Past Secrets
+6881|1459|43.9|12.6|A|||||51||Ivus the Forest Lord
 6921|1440|11.6|34.3|H|||||21|Blackfathom Deeps|Amongst the Ruins
 6922||||H|||||21|Blackfathom Deeps|Baron Aquanis
+6941|1459|50.3|81.6|A|||||51||Call of Air - Vipore's Fleet
+6942|1459|50.6|65.8|A|||||51||Call of Air - Slidore's Fleet
+6943|1459|48.3|84.3|A|||||51||Call of Air - Ichman's Fleet
 6961|1454|53.2|66.6|H|||||10||Great-father Winter is Here!
 6963|1454|53.2|66.6|H|||||30||Stolen Winter Veil Treats
 6964|1454|51|71.1|H|||||10||The Reason for the Season
 6981|1413|63|37.2||||||15|Wailing Caverns|The Glowing Shard
+6982|1459|43.1|17.6|A|||||51||Coldtooth Supplies
 6983|1416|35.4|72.5|H|||6963||30||You're a Mean One...
 6984|1454|53.3|66.5|H|||6983||30||A Smokywood Pastures Thank You!
+6985|1459|46.6|84.2|H|||||51||Irondeep Supplies
+7001|1459|57.2|82.4|H|||||51||Empty Stables
+7002|1459|57|82.8|H|||||51||Ram Hide Harnesses
 7003|1444|44.8|43.4||||||45||Zapped Giants
 7021|1456|43.8|58.6|H|||||10||Great-father Winter is Here!
 7022|1455|33.4|67|A|||||10||Greatfather Winter is Here!
 7023|1453|62.8|70.2|A|||||10||Greatfather Winter is Here!
 7024|1458|68|39|H|||||10||Great-father Winter is Here!
 7025|1455|33.2|65.4|A|||||10||Treats for Greatfather Winter
+7026|1459|42.1|17.2|A|||||51||Ram Riding Harnesses
+7027|1459|42.6|16.8|A|||||51||Empty Stables
 7028|1443|62.2|39.6||||||41|Maraudon|Twisted Evils
 7029|1443|23.2|70.3|H|||||41|Maraudon|Vyletongue Corruption
 7041|1443|68.5|8.9|A|||||41|Maraudon|Vyletongue Corruption
@@ -2697,11 +2835,16 @@ ns.QuestData = [==[
 7302|1459|49.5|88.2|H|||||51||Fallen Sky Lords
 7321|1416|61.1|80.7|H|||||28||Soothing Turtle Bisque
 7383|1438|56.2|61.7|A|||933||1||Crown of the Earth
+7385|1459|50.1|85.1|H|||||51||A Gallon of Blood
+7386|1459|43.9|12.6|A|||||51||Crystal Cluster
 7441|1444|76.7|37.2||||||54|Dire Maul|Pusillin and the Elder Azj'Tordin
 7461|||||||||56|Dire Maul|The Madness Within
 7463|||||8||||60|Dire Maul|Arcane Refreshment
 7481|1444|75.2|43.8|H|||||54|Dire Maul|Elven Legends
 7482|1444|31.2|43.9|A|||||54|Dire Maul|Elven Legends
+7483|||||||7481 7482||57|Dire Maul|Libram of Rapidity
+7484|||||||7481 7482||57|Dire Maul|Libram of Focus
+7485|||||||7481 7482||57|Dire Maul|Libram of Protection
 7488|1444|30.4|46.2|A|||||54|Dire Maul|Lethtendris's Web
 7489|1444|76.2|43.8|H|||||54|Dire Maul|Lethtendris's Web
 7490||||H|||||60|Onyxia's Lair|Victory for the Horde
@@ -2777,6 +2920,8 @@ ns.QuestData = [==[
 7722|1427|38.8|28.5||||||45||What the Flux?
 7723|1427|38.6|27.8||||||45||Curse These Fat Fingers
 7724|1427|38.6|27.8||||||45||Fiery Menace!
+7725|1444|44.8|43.4||||7003||45||Again With the Zapped Giants
+7726|1444|44.8|43.4||||7721||45||Refuel for the Zapping
 7727|1427|38.6|27.8||||||45||Incendosaurs? Whateverosaur is More Like It
 7728|1427|37.7|26.5||||||45||STOLEN: Smithing Tuyere and Lookout's Spyglass
 7729|1427|37.7|26.5||||||45||JOB OPPORTUNITY: Culling the Competition
@@ -2785,6 +2930,8 @@ ns.QuestData = [==[
 7732|1444|74.8|42.6|H|||7731 7730||39||Zukk'ash Report
 7733|1444|30.6|42.7|A|||2821||40||Improved Quality
 7734|1444|74.4|42.8|H|||2822||40||Improved Quality
+7735||||A|||||40||Pristine Yeti Hide
+7738|1444|55.6|56.2|H|||||40||Perfect Yeti Hide
 7741|1448|51|81.8||||5128||52||Praise from the Emerald Circle
 7790|1422|70.1|44.1||||||53||River Ends
 7791|1453|53.9|81.7|A|||||12||A Donation of Wool
@@ -2845,9 +2992,19 @@ ns.QuestData = [==[
 7867|1413|46.6|8.4|H|||||35||Outrider Standard Care Package
 7868|1413|46.6|8.4|H|||||45||Outrider Advanced Care Package
 7877|||||||7461||57|Dire Maul|The Treasure of the Shen'dralar
+7899|1429|40.2|69.7||||||||Small Furry Paws
+7900|1429|40.2|69.7||||||10||Torn Bear Pelts
+7901|1429|40.2|69.7||||||20||Soft Bushy Tails
+7902|1429|40.2|69.7||||||30||Vibrant Plumes
+7903|1429|40.2|69.7||||||40||Evil Bat Eyes
 7905|1455|26.6|62.1|A|||||6||The Darkmoon Faire
 7908|||||||||||Arena Master
 7926|1454|52.2|66|H|||||6||The Darkmoon Faire
+7937|1429|84.7|64.4||||||10||Your Fortune Awaits You...
+7938|||||||||10||Your Fortune Awaits You...
+7943|1429|40.2|69.7||||7903||40||More Bat Eyes
+7944|||||||||10||Your Fortune Awaits You...
+7945|1412|36.2|64.5||||||10||Your Fortune Awaits You...
 8105|1417|45.8|45.6|A|||||50||The Battle for Arathi Basin!
 8115|1417|45.8|45.6|A|||8114||60||Control Five Bases
 8120|1417|73.3|29.7|H|||||50||The Battle for Arathi Basin!
@@ -2916,18 +3073,33 @@ ns.QuestData = [==[
 8316|1451|49.7|37.5||1||8315||58|Raid|Armaments of War
 8317|1451|51.8|39||||8313||54||Kitchen Assistance
 8318|1451|48.6|37.8||||||57||Secret Communication
+8319|1451|48.6|37.8||||8318||57||Encrypted Twilight Texts
 8320|1451|48.7|37.9||||||60||Twilight Geolords
 8321|1451|48.7|37.9||||8320||60||Vyral the Vile
 8322|1420|55.6|69.9|H|||||30||Rotten Eggs
 8323|1451|67|69.6||||8279||54||True Believers
+8324|1451|67|69.6||||8323||54||Still Believing
 8332|1451|52|38.2||||||60||Dukes of the Council
+8333|1451|52|38.2||||8332||54||Medallion of Station
 8341|1451|52|38.2||||||54||Lords of the Council
+8342|1451|52|38.2||||8341||54||Twilight Ring of Lordship
 8343|1451|48.6|37.9||||||54||Goldleaf's Discovery
 8348|1451|48.6|37.8||||||54||Signet of the Dukes
 8349|1451|52|38.2||||8332||54||Bor Wildmane
 8351|1451|52|38.2||||8341||54|Raid|Bor Wishes to Speak
 8352|1451|48.6|37.8||||8351||60|Raid|Scepter of the Council
+8353|1455|18.6|51.4|A|||||10||Chicken Clucking for a Mint
+8354|1458|67.8|38.6|H|||||10||Chicken Clucking for a Mint
+8355|1455|36|4|A|||||10||Incoming Gumdrop
+8356|1453|60.6|75|A|||||10||Flexing for Nougat
+8357|1457|67.2|15.8|A|||||10||Dancing for Marzipan
+8358|1411|56.2|74.2|H|||||10||Incoming Gumdrop
+8359|1454|54.2|68.4|H|||||10||Flexing for Nougat
+8360|1456|45.8|64.4|H|||||10||Dancing for Marzipan
 8361|1451|48.6|37.8||||||60||Abyssal Contacts
+8362|1451|48.6|37.8||||8361||60||Abyssal Crests
+8363|1451|48.6|37.8||||8348||54||Abyssal Signets
+8364|1451|48.6|37.8||||8352||54|Raid|Abyssal Scepters
 8365|1446|66.6|22.3||||||40||Pirate Hats Ahoy!
 8366|1446|67.1|23.9||||||40||Southsea Shakedown
 8367|1413|26.7|44.3|H|||||51||For Great Honor
@@ -2984,6 +3156,9 @@ ns.QuestData = [==[
 8462|1448|50.9|85||||8460||45||Speak to Nafien
 8464|1452|27.8|34.6||||||45||Winterfall Activity
 8465|1448|64.8|8.2||||8461||45||Speak to Salfa
+8466|1448|50.9|85||||8460||45||Feathers for Grazle
+8467|1448|64.8|8.2||||8460||45||Feathers for Nafien
+8469|1452|27.8|34.6||||8464||50||Beads for Salfa
 8470|||||||||45||Deadwood Ritual Totem
 8471|||||||||50||Winterfall Ritual Totem
 8481|1448|65.2|2.6||||||45||The Root of All Evil
@@ -3055,6 +3230,8 @@ ns.QuestData = [==[
 8828|1453|67.9|71.4|H|||||||Winter's Presents
 8861|1453|67.9|71.4|H|||||||New Year Celebrations!
 8862|1450|53.6|35.3||||||10||Elune's Candle
+8863|1450|53.6|35.3||||||||Festival Dumplings
+8864|1450|53.6|35.3||||||||Festive Lunar Dresses
 8866|1455|29.1|17||||||||Bronzebeard the Elder
 8867|1429|32.5|53||||||||Lunar Fireworks
 8868|1450|53.6|35.3||||||40|Raid|Elune's Blessing
@@ -3064,7 +3241,15 @@ ns.QuestData = [==[
 8873|1454|40.8|30.5|H|||||||The Lunar Festival
 8874|1454|40.8|30.5|H|||||||The Lunar Festival
 8875|1454|40.8|30.5|H|||||||The Lunar Festival
+8876|1450|53.8|35.3||||||25||Small Rockets
+8877|1450|53.8|35.3||||||45||Firework Launcher
+8878|1450|53.8|35.3||||||50||Festive Recipes
+8879|1450|53.8|35.3||||||35||Large Rockets
+8880|1450|53.8|35.3||||||45||Cluster Rockets
+8881|1450|53.8|35.3||||||55||Large Cluster Rockets
+8882|1450|53.8|35.3||||||55||Cluster Launcher
 8883|1429|32.5|53||||8867||||Valadar Starsong
+8893|1446|52.4|27||||2741||42||The Super Egg-O-Matic
 8897|1453|63.8|70.7|A|||||||Dearest Colara,
 8898|1455|32.4|66|A|||||||Dearest Colara,
 8899|1457|42|42|A|||||||Dearest Colara,
@@ -3333,6 +3518,7 @@ ns.QuestData = [==[
 86620|1425|9.8|44.5|A|||||40||Fledgling Rescue
 86667|1432|36.4|48.2|A|||||10||Snowbound
 86746|1447|42|38.8|A|||||47||The Legashi Threat
+86747|||||||86746||47||Legashi Horns
 86752|1447|42|38.8||||||47||Report to Rageroar
 86757|1440|49.4|67|A|||||27||Slowing the Orc Advance
 86758|1432|81.8|61.8|A|||||12||Twisting the Knife
@@ -3445,6 +3631,14 @@ ns.QuestData = [==[
 91881|2482|48.2|85.8|A|||||54||The Western Post
 91882|1419|67.4|19.2|A|||||55||The Grand Alliance
 91883|2482|54.2|63.8||||||55||Spear of the Skylord
+91899|||||||||||A Sealed Crate
+91900|||||||||||A Sealed Crate
+91901|||||||||||A Sealed Crate
+91902|||||||||||A Sealed Crate
+91904|||||||||||A Sealed Crate
+91905|||||||||||A Sealed Crate
+91906|||||||||||A Sealed Crate
+91907|||||||||||A Sealed Crate
 91920|1421|53.4|12.6|H|||430||10||Wild Eyes
 91921|1421|42.8|40.9|H|||91920||10||Return to Quinn
 91923|2482|55.8|84.2||||||54||Celastrus the Bitter
@@ -3460,6 +3654,7 @@ ns.QuestData = [==[
 92064|2482|25.2|76|A|||92702||54||Tree Free
 92065|1447|42.4|20.2||||86814||47|Blackmaw Hold|Blackmaw Reclamation
 92066|1447|41.4|20||||||47|Blackmaw Hold|The Twin Bears
+92067|||||||||45|Blackmaw Hold|Feeding Time!
 92069|1447|42.4|42.6||||||45|Blackmaw Hold|Claws That Rend, Tusks that Gore
 92070|||||||||47|Blackmaw Hold|A Lost Memento
 92094||||A|||||52||Rocket Gnomes
@@ -3669,6 +3864,7 @@ ns.QuestData = [==[
 93450|2652|42|78.8||||93394||35||Phantasmal Problems
 93451|||||||||||Phantasmal Problems: completes with Phantasmal Problems
 93458|||||||||||Completed by the 'Flag Tracking Quest' spell
+93459|2521|63.8|36||||93165||8||More Al'Aketh Ears
 93461|2521|45.6|45.4|A|||||4||Welcome to Shen'dar Village
 93462|||||||||||Completed by the 'DNT Windshapers' spells
 93463|||||||||||Triggered when turning in 'The High Order', likely a shared quest flag for either faction having completed their initial introduction quest.
@@ -3710,6 +3906,7 @@ ns.QuestData = [==[
 93680|1424|61.6|20.9|H|||||30|City of Dalaran|Key to the City
 93684|1435|26|31.4||||93679||45||The Found One
 93685|1419|51.8|35.4||||93684||45||To Serve Kum'isha
+93686|1419|51.8|35.6||||93685||45||Kum'isha's Endeavors
 93735|2521|59|79.6|H|||92700||4||The Broken Construct
 93736|2521|58.2|78.2|H|||92700||4||Unwelcome Spirits
 93737|2521|59|73|H|||93735||4||The Broken Construct
@@ -4056,6 +4253,7 @@ ns.QuestData = [==[
 95034|1421|43.2|41|H|2|5|||18||The Debt
 95036|1421|43.2|41|H|2|5|95034||20||A Moon-Kissed Blade
 95041|1455|67.7|44.2|A|||||7||Data Hoaders
+95042|1440|11.8|34.4|H|2|5|||20||Seeking the Kor Gem
 95059|2548|77|52.8|A|||||36||Frazzlespark's Crate
 95062|2548|77|52.8|H|||||36||Frazzlespark's Crate
 95063|2548|65.6|21.4|H|||94965||36||Bloodmaster's Ring
@@ -4297,6 +4495,7 @@ ns.QuestData = [==[
 96222|1443|43.4|78.6||||||35||Khan Hratha
 96241|1412|32.4|20.6||||||23||Talkin' bout Toxins, Mon
 96243|1455|47.2|12.2|A|7|3|||4||Call of Earth
+96246|1447|42|38.8||||||55|Blackmaw Hold|Blackmaw Pouches
 96252|2482|54.4|63.8||||||55||Tarnished Treasures
 96255|2482|40.7|80.3||||96435||54||Amalgamated Marrow
 96259|1412|33.4|22.4||||||23||Defending the Dead
@@ -4339,6 +4538,8 @@ ns.QuestData = [==[
 96558|2482|27.6|50.8||||93567||56||Soldier's Solace
 96559|2482|25.2|76|A|||92064||54||Supply Drop
 96561|||||||||56||Last Wishes
+96601|2482|12.4|49.2||||||54||CLUCK! CLUCK!
+96602|1416|14.2|60|A|||96603||48||More Unstable Magic
 96603|1416|14.2|60|A|||||48||Unstable Magic
 96604|1411|52|47.4|H|||||4||The Great Outdoors
 96605|1412|46.2|67.2|H|||||4||The Great Outdoors
@@ -4710,7 +4911,9 @@ ns.QuestData = [==[
 98447|1431|72.6|47.6|A|||79362 96137 96138 79363||18||The Valor Family
 98459|1424|51.2|66.5|A|||||18||A Lack of Virtue
 98461|1439|37.4|41.8|A|||||18||Unrequited Love
+98462|1452|60.8|37.8||||92859||55||Shroud of the Winter Wilds
 98463|1424|51.4|58.4|A|||||28||Talk of the Town
+98476|1412|33.4|22.6|H|||98477||48||More Unstable Magic
 98477|1412|33.4|22.6|H|||||48||Unstable Magic
 98512|2521|56.8|61||||||6||Al'Aketh Assassins
 98517|1456|22.8|19.4|H|7|96|||10||Call of Fire
@@ -4872,6 +5075,7 @@ ns.QuestItems = [==[
 1257|114
 1260|19
 1261|115
+1274|117
 1283|118
 1284|119
 1293|120
@@ -4932,6 +5136,7 @@ ns.QuestItems = [==[
 2250|240
 2252|198
 2378|101
+2382|254
 2466|205
 2476|212
 2536|267
@@ -4994,7 +5199,9 @@ ns.QuestItems = [==[
 2788|336
 2794|337
 2795|346
+2797|349
 2798|347
+2799|349
 2806|353
 2828|354
 2829|354
@@ -5030,6 +5237,7 @@ ns.QuestItems = [==[
 3016|366
 3017|405
 3035|407
+3080|410
 3081|411
 3082|408
 3083|412
@@ -5176,7 +5384,7 @@ ns.QuestItems = [==[
 3879|188
 3880|208
 3897|576
-3898|578
+3898|578 579
 3900|580
 3901|581 1712
 3904|584
@@ -5187,6 +5395,8 @@ ns.QuestItems = [==[
 3909|586
 3910|587
 3911|589
+3912|593
+3913|593
 3915|596
 3916|598
 3917|600
@@ -5201,6 +5411,7 @@ ns.QuestItems = [==[
 3926|609
 3930|613
 3932|8551
+3935|619
 3960|602
 3985|8552
 4016|621
@@ -5272,6 +5483,7 @@ ns.QuestItems = [==[
 4532|696
 4533|697
 4551|680
+4582|7901
 4600|79236
 4610|704
 4612|706
@@ -5314,7 +5526,7 @@ ns.QuestItems = [==[
 4801|756
 4802|756
 4803|759
-4804|766
+4804|766 4804
 4805|766
 4806|766
 4807|766
@@ -5324,6 +5536,9 @@ ns.QuestItems = [==[
 4823|772
 4834|751
 4841|776
+4843|779 795
+4844|779 795
+4845|779 795
 4846|777
 4847|778
 4848|780
@@ -5341,6 +5556,7 @@ ns.QuestItems = [==[
 4871|827
 4881|830
 4883|831
+4886|813
 4887|818
 4888|818
 4890|815
@@ -5349,10 +5565,15 @@ ns.QuestItems = [==[
 4893|821
 4894|821
 4895|821
+4896|822
+4897|822
+4898|822
 4903|832
+4904|813
 4905|790
 4918|834
 4926|819
+4986|926
 4992|840
 4995|842
 5006|843
@@ -5387,7 +5608,7 @@ ns.QuestItems = [==[
 5072|879 906
 5073|879
 5074|879
-5075|5052
+5075|889 5042 5043 5044 5045 5046 5052
 5076|888
 5077|888
 5078|891
@@ -5410,6 +5631,8 @@ ns.QuestItems = [==[
 5102|884
 5103|885
 5104|873
+5117|7902
+5134|7899
 5138|897
 5143|907
 5164|913
@@ -5553,6 +5776,7 @@ ns.QuestItems = [==[
 5830|1164
 5831|1164
 5832|1164
+5833|1192
 5834|1166
 5835|1166
 5836|1166
@@ -5627,6 +5851,7 @@ ns.QuestItems = [==[
 6168|699
 6169|698
 6170|1421
+6172|1423
 6175|1424
 6178|1425
 6181|1445
@@ -5712,7 +5937,8 @@ ns.QuestItems = [==[
 6847|1784
 6848|1708
 6849|1710
-6866|1779 1781
+6851|1714
+6866|1779 1781 1789 1790
 6894|1713
 6895|1654
 6912|1738
@@ -5727,9 +5953,13 @@ ns.QuestItems = [==[
 6989|4783
 6990|4783
 6991|4784
+6992|1655
+6993|1655
 6994|1654 95036
+6995|1442 95042
 6996|1654
 6999|1795
+7083|1442
 7119|1824
 7126|1838
 7127|1838
@@ -5836,19 +6066,19 @@ ns.QuestItems = [==[
 8136|2499
 8149|2561
 8155|2520
-8244|93685
+8244|93685 93686
 8344|2518
 8363|2541
-8391|2581 2603
-8392|2581 2583 2585
-8393|2581 2583 2585
-8394|2583 2601
-8396|2585 2601 2603
+8391|2581 2582 2603 2604
+8392|2581 2582 2583 2584 2585 2586
+8393|2581 2582 2583 2584 2585 2586
+8394|2583 2584 2601 2602
+8396|2585 2586 2601 2602 2603 2604
 8428|2605
 8431|2609
 8443|3161
 8463|2623
-8483|379 1707
+8483|379 841 1707 1878
 8523|238 243 654
 8524|654
 8525|232
@@ -5856,6 +6086,7 @@ ns.QuestItems = [==[
 8527|864
 8528|2661
 8548|2768
+8564|8893
 8584|992
 8585|992
 8587|82
@@ -5863,6 +6094,10 @@ ns.QuestItems = [==[
 8594|113
 8603|2606
 8623|351
+8643|2747
+8644|2748
+8645|2749
+8646|2750
 8663|2757 2759
 8683|2746
 8684|77
@@ -5889,12 +6124,17 @@ ns.QuestItems = [==[
 9247|2869
 9248|2870 2871
 9250|2876
+9251|2882
+9252|2882
+9253|2882
+9254|2882
 9255|2879
 9256|2879
 9257|2879
 9258|2879
 9263|2879
 9266|2903
+9275|2882
 9277|2922
 9278|2924
 9283|2926
@@ -5902,7 +6142,7 @@ ns.QuestItems = [==[
 9299|2841
 9306|2879 2942
 9307|2942
-9308|2951 2952 4601 4602 4605 4606
+9308|2951 2952 2953 4601 4602 4603 4604 4605 4606
 9309|2928
 9316|2930
 9319|2932
@@ -6038,7 +6278,7 @@ ns.QuestItems = [==[
 10566|3449
 10569|3481
 10589|3374
-10593|3501
+10593|3501 3502
 10597|91500 91531
 10598|3510
 10599|3510
@@ -6084,7 +6324,7 @@ ns.QuestItems = [==[
 10958|3741
 10999|3802
 11018|3761 3764 4496
-11040|3785 3786 3791
+11040|3785 3786 3791 3792 3803 3804
 11058|3822
 11079|3825
 11080|3824
@@ -6116,14 +6356,15 @@ ns.QuestItems = [==[
 11172|4084
 11173|4084
 11179|3962
-11184|4284
-11185|4284
-11186|4284
-11188|4284
+11184|4284 4382 4384 4386
+11185|4284 4381 4382 4383
+11186|4284 4383 4384 4385
+11188|4284 4381 4385 4386
 11227|4021
 11230|4024
 11231|4024
-11243|3912
+11242|4041
+11243|3912 4041
 11266|4061
 11267|4062
 11268|4063
@@ -6135,14 +6376,16 @@ ns.QuestItems = [==[
 11309|4123
 11312|4126 4134
 11313|4136
-11315|4144 4148
+11315|4144 4148 5150
 11316|4141 4142
 11318|4143 4146
 11319|4146
 11366|4183
 11367|4184
 11368|4186
+11404|7903 7943
 11405|4201
+11407|7900
 11412|4201
 11413|4201
 11445|4261
@@ -6165,10 +6408,11 @@ ns.QuestItems = [==[
 11504|4290
 11509|4291
 11510|4292
-11512|5885 5890
-11513|5883 5888
-11514|5884 5889
-11515|5882 5887
+11512|4106 4111 5885 5890
+11513|4104 4109 5883 5888
+11514|4105 4110 5884 5889
+11515|4103 4108 5882 5887
+11516|996 998 1514 2523 2878 3363 4113 4114 4115 4116 4117 4118 4119 4221 4222 4343 4401 4403 4443 4444 4445 4446 4447 4448 4461 4462 4464 4465 4466 4467
 11522|3961 3962 4005
 11562|5247
 11568|4292
@@ -6201,6 +6445,10 @@ ns.QuestItems = [==[
 12192|982
 12219|4742
 12220|1016
+12230|4661
+12234|4661
+12235|4561
+12236|4561
 12237|1138
 12241|4735
 12242|3524 4723 4728 4730 4733
@@ -6240,6 +6488,12 @@ ns.QuestItems = [==[
 12402|4787
 12411|5065
 12412|5065
+12430|4801
+12431|4802
+12432|4803
+12433|4807
+12435|4805
+12436|4806
 12437|4765
 12438|4808
 12444|4809
@@ -6256,10 +6510,12 @@ ns.QuestItems = [==[
 12565|4506
 12566|4505
 12567|4505
+12622|4970
+12623|4970
 12627|4971
 12630|4974
 12635|2383
-12638|4972
+12638|4972 4973
 12642|4976
 12646|4963
 12647|4962
@@ -6276,12 +6532,15 @@ ns.QuestItems = [==[
 12730|4867
 12732|5062
 12733|5056
-12735|5166
+12734|5063
+12735|5063 5067 5068 5166 7485
+12736|5067
 12737|5481
+12738|5059
 12739|5060
 12740|4788
 12741|4788
-12753|5167
+12753|5068 5167 7484
 12765|5064
 12766|5064
 12768|5064
@@ -6297,10 +6556,12 @@ ns.QuestItems = [==[
 12814|5096
 12822|5086
 12829|5087
-12840|8414
+12840|5510 8414
+12841|5509
 12842|5123
+12843|5508
 12844|5513
-12845|5125
+12845|5122 5125
 12847|5127
 12848|5127
 12884|5147
@@ -6320,7 +6581,7 @@ ns.QuestItems = [==[
 12923|5160
 12925|5088
 12928|5163
-12938|5166 5167
+12938|5166 5167 7483
 12946|5151
 12954|5168
 12955|5168
@@ -6340,15 +6601,20 @@ ns.QuestItems = [==[
 13251|5263
 13289|5282
 13313|5246
+13320|5218 5221 5224 5227
 13347|5248 5252 5253
 13350|5307
 13352|5306
+13354|5227
+13356|5221 5224
+13357|5218
 13469|5342
 13470|5344
 13507|5361
 13536|5321
 13542|5381
 13544|5461 5462 5466
+13545|5421
 13562|5385
 13585|5461 5462 5463
 13624|5464 5465
@@ -6364,6 +6630,7 @@ ns.QuestItems = [==[
 13853|5544
 13872|5545
 13892|5561
+13920|5582
 14047|97179
 14048|95769
 14338|4812
@@ -6389,6 +6656,7 @@ ns.QuestItems = [==[
 15407|90854
 15448|6022
 15564|90854
+15699|5150
 15710|6002
 15722|4492
 15736|6041
@@ -6487,10 +6755,15 @@ ns.QuestItems = [==[
 16727|97414
 16728|97413
 16729|97413
+16742|6581
 16743|6571
 16744|6571
 16745|6571
+16746|6545 6546 6547
 16762|908 6921
+16763|6545
+16764|6547
+16765|6546
 16782|6922
 16783|6543
 16784|6563
@@ -6517,13 +6790,28 @@ ns.QuestItems = [==[
 17028|95613
 17117|6661
 17118|6662
+17124|6701
 17125|6681
 17126|6681
+17306|6801 7385
+17326|6825
+17327|6826
+17328|6827
 17345|1126
 17346|1126 6844
 17355|1124
-17422|7223 7224
+17422|6741 6781 7223 7224
+17423|6881 7386
+17502|6942
+17503|6941
+17504|6943
+17522|5892 6985
+17542|5893 6982
+17626|7001
+17642|7002
+17643|7026
 17684|7028
+17689|7027
 17690|7163
 17691|7168
 17702|7044
@@ -6554,7 +6842,7 @@ ns.QuestItems = [==[
 18258|94344
 18261|7441
 18299|7463
-18335|7646 7667 97168 97184
+18335|7483 7484 7485 7646 7667 97168 97184
 18336|7703
 18356|7498
 18357|7499
@@ -6608,7 +6896,7 @@ ns.QuestItems = [==[
 18818|7631
 18819|7639
 18880|7668 8258 97169
-18904|7003
+18904|7003 7725
 18922|7722
 18946|7701
 18947|7733 7734
@@ -6616,12 +6904,14 @@ ns.QuestItems = [==[
 18953|7636
 18954|7636
 18955|7636
-18956|7003
-18958|7721
+18956|7003 7725
+18958|7721 7726
 18959|7728
 18960|7728
 18961|7730
 18962|7731
+18969|7735
+18972|7738
 19020|7732
 19023|7816
 19025|7830
@@ -6633,6 +6923,10 @@ ns.QuestItems = [==[
 19070|7849
 19071|7850
 19338|7905 7926
+19423|7937
+19424|7938
+19443|7944
+19452|7945
 19775|8234
 19850|8149
 19851|8150
@@ -6660,7 +6954,7 @@ ns.QuestItems = [==[
 20395|8279
 20396|8279
 20401|8285
-20404|8318 8323
+20404|8318 8319 8323 8324
 20405|8287
 20453|8309
 20454|8309
@@ -6676,9 +6970,17 @@ ns.QuestItems = [==[
 20465|8315
 20466|8321
 20467|8313
-20513|8332 8361
-20514|8341 8348
-20515|8352
+20490|8353
+20491|8354
+20492|8356
+20493|8359
+20494|8355
+20495|8358
+20496|8357
+20497|8360
+20513|8332 8333 8361 8362
+20514|8341 8342 8348 8363
+20515|8352 8364
 20519|8365
 20604|8373
 20605|8322
@@ -6692,7 +6994,7 @@ ns.QuestItems = [==[
 20614|8421
 20741|8470
 20742|8471
-21100|8862
+21100|8862 8863 8864 8876 8877 8878 8879 8880 8881 8882
 21144|8481
 21145|8481
 21191|8744
@@ -6702,6 +7004,8 @@ ns.QuestItems = [==[
 21310|8768
 21327|8769
 21363|8803
+21377|8466 8467
+21383|8469
 21545|8861
 21829|8979 9024
 21833|8979 9024
@@ -6868,6 +7172,7 @@ ns.QuestItems = [==[
 228138|84400
 228140|84401
 228141|84402
+235256|86747
 235334|86777
 235470|86926
 235471|86926
@@ -6926,12 +7231,21 @@ ns.QuestItems = [==[
 248002|91775
 248003|91777
 248004|91777
+248765|91899
+248766|91900
+248767|91901
+248768|91902
+248770|91904
+248771|91905
+248772|91906
+248773|91907
 248930|91921
 248975|92959
 249390|91500
 249692|92065
 249693|92066
 249694|92066
+249695|92067
 249696|92069
 249697|92069
 249698|92070
@@ -7010,7 +7324,7 @@ ns.QuestItems = [==[
 258661|93062
 258734|93450
 258735|93450
-258771|93165
+258771|93165 93459
 258772|93552
 258774|93465
 259226|93546
@@ -7385,6 +7699,7 @@ ns.QuestItems = [==[
 272126|96082
 272190|96126
 272313|93161
+272448|95042
 272925|92612 95006
 272936|91698
 272973|92317
@@ -7393,7 +7708,7 @@ ns.QuestItems = [==[
 273001|96241
 273008|95380
 273015|96241
-273050|97327
+273050|96246 97327
 273164|96252
 273169|96800
 273181|96260
@@ -7445,7 +7760,8 @@ ns.QuestItems = [==[
 274795|92102 93510 93551 93567 96550 96561
 274800|96561
 274949|91794
-274964|96603 98477
+274958|96601
+274964|96602 96603 98476 98477
 274966|96609
 274971|95982
 274975|95426
@@ -7675,8 +7991,8 @@ ns.QuestItems = [==[
 281228|96084
 281229|96084
 281240|98459
-281241|92859
-281242|92859
+281241|92859 98462
+281242|92859 98462
 281243|98461
 281246|97291
 281300|97291

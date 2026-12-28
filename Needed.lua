@@ -123,6 +123,8 @@ function Needed:Uses(item, name)
                 use.state = again or "done"
             else
                 use.state, use.guide, use.far = placed(id, level)
+                -- The game never marks some of these as completed, so say what they are.
+                if not use.guide then use.state = ns.Catalogue:Repeats(id) or use.state end
             end
             out[#out + 1] = use
         end

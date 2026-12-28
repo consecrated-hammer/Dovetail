@@ -130,6 +130,8 @@ for line in io.lines(TOC) do
                 rows = rows + 1; assert(one:match("^%d+|%d[%d ]*$"), "every quest item reads: " .. one)
             end
             assert(rows > 2000, "and there are plenty")
+            -- Repeatable, so missing from the game's own table of quests
+            assert(("\n" .. ns.QuestItems):find("\n6172|1423\n", 1, true) and ("\n" .. ns.QuestData):find("\n1423|[^\n]*|The Lost Supplies\n"), "Lost Supplies is for a quest")
             ns.QuestItems = "731|921\n732|921 902\n733|3\n734|901 903 904 921 922\n"
             ns.QuestData = table.concat({ "901|1411|10.5|20.5|H|||||10||Listed Boars", "902|1411|1|2|A|||||||Listed Alliance",
                 "903|1411|1|2||5 9||||||Listed Priests", "904|||||8 9|2 8|901||||Listed Crabs", "905||||||1 2|||||Listed Humans",
@@ -1639,6 +1641,10 @@ do
         equal(tip(732), H("Optional", true) .. "Westfall Stew > Not in Zygor", "a quest to come, less the other faction's")
         shift = true; equal(tip(732), H("Optional") .. "Westfall Stew (from level 30) > Not in Zygor", "Shift adds the level"); shift = false
         myLevel = 30; equal(tip(732), H("Optional") .. "Westfall Stew > Not in Zygor", "with nothing to add once it's high enough")
+        do -- The game can't say these are completed, so they'd always look new
+            local repeats = C.Repeats; C.Repeats = function(_, id) return id == 921 and "again" or nil end
+            equal(tip(732), H("Optional") .. "Westfall Stew > Repeatable", "one you can do again"); C.Repeats = repeats
+        end
         local zygor = ns.Zygor; ns.Zygor = function() end
         equal(tip(732), H("Optional") .. "Westfall Stew > Not started", "without Zygor, it isn't mentioned"); ns.Zygor = zygor
         -- Zygor's counts, in a guide that isn't on the route
@@ -1675,7 +1681,9 @@ do
         C.Repeats = function(_, id) return id == 7899 and "again" or nil end
         equal(tip(5134), H("Optional") .. "Small Furry Paws > Repeatable x5", "done, but there's always another")
         C.Repeats = function(_, id) return id == 7899 and "event" or nil end
-        equal(tip(5134), H("Optional") .. "Small Furry Paws > Event x5", "or it's back next time"); C.Repeats = repeats
+        equal(tip(5134), H("Optional") .. "Small Furry Paws > Event x5", "or it's back next time"); 
+        C.Repeats = function(_, id) return id == 921 and "again" or nil end
+        equal(tip(732), H("Optional", true) .. W .. "Other guide x6", "a guide says more than that it repeats"); C.Repeats = repeats
         equal(C:Repeats(7899), "again", "which the list knows"); equal(C:Repeats(921), nil, "and most aren't"); table.remove(ZGV.registeredguides)
         -- In the log
         equal(tip(733), H("Keep") .. "Spare > On quest 0/1", "one you're on, with its count"); equal(tints[2], "1.00 0.82 0.00", "in yellow")
