@@ -1622,28 +1622,28 @@ do
         myLevel = 30; equal(tip(732), H .. "Later: Westfall Stew", "with no level once it's high enough")
         -- Zygor's counts
         ZGV.registeredguides[#ZGV.registeredguides + 1] = { title_short = "Wetlands (27-29)", rawdata = "step\ncollect 3 Okra##732 |q 921/4 |goto Westfall/0 1,2\n"
-            .. "\tcollect 2 Okra##732 |q 921/4\ncollect 9 Okra##732 |n\nbuy Rope##737 |q 922/1\n|tip collect 5 Sage##736 |q 922/1\ncollect 8 Pepper##731 |q 104/1" }
+            .. "\tcollect 2 Okra##732 |q 921/4\ncollect 2 Salt##734 |q 921/2\ncollect 4 Salt##734 |q 922/2\ncollect 9 Okra##732 |n\nbuy Rope##737 |q 922/1\n|tip collect 5 Sage##736 |q 922/1\ncollect 8 Pepper##731 |q 104/1" }
         tip(732); for _ = 1, 4 do flush() end; equal(C.busy, false, "a new guide is read")
-        equal(tip(732), H .. "Earlier in Wetlands (27-29): Westfall Stew, needed 3", "how many, the most it ever asks for")
-        myLevel = 29; equal(tip(732), H .. "Later in Wetlands (27-29): Westfall Stew, needs 3", "and which guide")
-        db.itemQuestsGuide = false; equal(tip(732), H .. "Later: Westfall Stew, needs 3 (from level 30)", "or the level, if that's off"); db.itemQuestsGuide = true
-        equal(tip(737), H .. "Later in Wetlands (27-29): Gooey Pie", "Zygor can be the only one to know, and may not say how many")
-        equal(tip(736), "", "words in a tip don't count"); equal(tip(731), H .. "Later in Wetlands (27-29): Westfall Stew", "nor another class's quest")
+        equal(tip(732), H .. "Found in Wetlands (27-29) guide, 3 needed", "how many, the most it ever asks for")
+        myLevel = 29; equal(tip(732), H .. "Found in Wetlands (27-29) guide, 3 needed", "and which guide")
+        db.itemQuestsGuide = false; equal(tip(732), H .. "Later: Westfall Stew, 3 needed (from level 30)", "or the level, if that's off"); db.itemQuestsGuide = true
+        equal(tip(737), H .. "Found in Wetlands (27-29) guide", "Zygor can be the only one to know, and may not say how many")
+        equal(tip(736), "", "words in a tip don't count"); equal(tip(731), H .. "Found in Wetlands (27-29) guide", "nor another class's quest")
         -- Hand-ins that name their quest further down the step
         ZGV.registeredguides[#ZGV.registeredguides + 1] = { title = "EVENTS\\Darkmoon Faire\\Elwynn Forest\\Yebb", title_short = "Yebb",
             rawdata = "step\ncollect 5 Small Furry Paw##5134 |goto The Barrens 50,21 |n\ntalk Yebb##14829\n\taccept Small Furry Paws##7899 |goto Elwynn Forest 40,69 |or\n"
             .. "accept Something Else##7898\nstep\ncollect 4 Rope Ladder##5135 |n\nstep\naccept Not This One##7897" }
         tip(732); for _ = 1, 4 do flush() end
-        equal(tip(5134), H .. "Later in Darkmoon Faire: Small Furry Paws, needs 5", "by event, not vendor")
+        equal(tip(5134), H .. "Found in Darkmoon Faire guide, 5 needed", "by event, not vendor")
         equal(tip(5135), "", "but not from the next step"); table.remove(ZGV.registeredguides)
         -- Where it is in the guide
         ZGV.CurrentGuide = { steps = { { goals = { { questid = 921 } } }, {}, { goals = { {}, { questid = 921 } } } } }; ZGV.CurrentStepNum = 2
-        equal(tip(732), H .. "Later in this guide: Westfall Stew, needs 3", "still ahead")
+        equal(tip(732), H .. "Found later in this guide, 3 needed", "still ahead")
         ZGV.CurrentGuide.steps[3] = {}; ZGV.CurrentGuide.steps[4] = {}
-        equal(tip(732), H .. "Later in Wetlands (27-29): Westfall Stew, needs 3", "already passed")
+        equal(tip(732), H .. "Found in Wetlands (27-29) guide, 3 needed", "already passed")
         local real = ZGV.CurrentGuide; ZGV.CurrentGuide = ZGV.registeredguides[#ZGV.registeredguides]
-        equal(tip(732), H .. "Earlier in this guide: Westfall Stew, needed 3", "in the very guide you're on"); ZGV.CurrentGuide = real; ZGV.CurrentStepNum = 1
-        equal(tip(732), H .. "Later in this guide: Westfall Stew, needs 3", "and back again"); ZGV.CurrentGuide, ZGV.CurrentStepNum = nil, nil
+        equal(tip(732), H .. "Found earlier in this guide, 3 needed", "in the very guide you're on"); ZGV.CurrentGuide = real; ZGV.CurrentStepNum = 1
+        equal(tip(732), H .. "Found later in this guide, 3 needed", "and back again"); ZGV.CurrentGuide, ZGV.CurrentStepNum = nil, nil
         -- In the log
         equal(tip(733), H .. "Needed: Spare 0/1", "one you're on, with its count")
         local spare = select(2, find(3)); local was = spare.objectives
@@ -1651,9 +1651,10 @@ do
         equal(tip(735), H .. "Needed: Spare 0/4", "even if no list knows it"); equal(tip(733), H .. "Needed: Spare", "or it isn't an objective")
         spare.objectives = was
         -- Order, and how many
-        equal(tip(734), H .. "Later: Listed Boars|Later: Listed Crabs|Later in Wetlands (27-29): Westfall Stew|+1 more", "three, and how many more")
+        equal(tip(734), H .. "Later: Listed Boars|Later: Listed Crabs|Found in Wetlands (27-29) guide, 6 needed", "one line a guide, with its quests added up")
+        db.itemQuestsGuide = false; equal(tip(734), H .. "Later: Listed Boars|Later: Listed Crabs|Later: Westfall Stew, 2 needed (from level 30)|+1 more", "three, and how many more"); db.itemQuestsGuide = true
         done[901], done[904], done[921] = true, true, true
-        equal(tip(734), H .. "Later in Wetlands (27-29): Gooey Pie", "finished ones give way"); equal(tip(732), H .. "Quest done: Westfall Stew", "unless they're all there is")
+        equal(tip(734), H .. "Found in Wetlands (27-29) guide, 4 needed", "finished ones give way"); equal(tip(732), H .. "Quest done: Westfall Stew", "unless they're all there is")
         db.itemQuestsDone = false; equal(tip(732), "", "which can be off"); db.itemQuestsDone = true
         db.itemQuests = false; equal(tip(734), "", "as can the lot"); db.itemQuests = true
         equal(tip(5), "", "nothing to say about the rest"); equal(tip(732, CreateFrame("GameTooltip")), "", "or in comparison tooltips")

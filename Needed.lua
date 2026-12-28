@@ -14,6 +14,7 @@ local COLOURS = {
     needed = { 1, 0.82, 0 },
     enough = { 0.25, 0.9, 0.35 },
     later = { 0.45, 0.72, 1 },
+    passed = { 0.6, 0.6, 0.6 },
     done = { 0.6, 0.6, 0.6 },
 }
 
@@ -52,21 +53,20 @@ local function inGuide(id)
     return coming.quests[id] == true
 end
 
--- When a quest you haven't started comes up, and whether that's behind you.
-local function when(id, level, from)
+-- The Zygor guide a quest you haven't started is in, and whether that's behind
+-- you. Nothing if no guide has it.
+local function found(id, level)
+    if inGuide(id) then return "Found later in this guide", "soon" end
     local zgv = ns.Zygor()
-    if inGuide(id) then return "Later in this guide: ", "", "soon" end
     local guide = zgv and ns.db.itemQuestsGuide and ns.Catalogue:Guide(id)
+    if not guide then return nil end
+    if guide == zgv.CurrentGuide then return "Found earlier in this guide", "passed" end
     -- An event's guides are named after its vendors, so say the event. Zygor
     -- shortens its "Events Guides" folder to "EVENTS" as it loads them.
-    local name = guide and (tostring(guide.title):match("^EVENTS\\([^\\]+)\\") or guide.title_short)
-    if type(name) == "string" then
-        if guide == zgv.CurrentGuide then return "Earlier in this guide: ", "", "passed" end
-        local last = tonumber(name:match("%(%d+%-(%d+)%)"))
-        local passed = last and last < level
-        return (passed and "Earlier in " or "Later in ") .. name .. ": ", "", passed and "passed" or "later"
-    end
-    return "Later: ", from and from > level and " (from level " .. from .. ")" or "", "later"
+    local name = tostring(guide.title):match("^EVENTS\\([^\\]+)\\") or guide.title_short
+    if type(name) ~= "string" then return nil end
+    local last = tonumber(name:match("%(%d+%-(%d+)%)"))
+    return "Found in " .. name .. " guide", last and last < level and "passed" or "later"
 end
 
 -- Every line for an item, in order: { text, colour }.
@@ -99,13 +99,25 @@ function Needed:Lines(item, name)
         elseif C_QuestLog.IsQuestFlaggedCompleted(id) then
             done[#done + 1] = { "Quest done: " .. title, "done" }
         else
-            local start, note, place = when(id, level, from)
-            local list, verb = ahead[place], place == "passed" and ", needed " or ", needs "
-            list[#list + 1] = { start .. title .. (wanted[id] and verb .. wanted[id] or "") .. note, "later" }
+            local text, place = found(id, level)
+            local list, many = ahead[place or "later"], wanted[id] or 0
+            local line = text and list[text]
+            if not line then
+                line = { text or "Later: " .. title, place == "passed" and "passed" or "later", many = 0,
+                    note = not text and from and from > level and " (from level " .. from .. ")" or "" }
+                list[#list + 1] = line
+                if text then list[text] = line end -- one line a guide, with its quests added up
+            end
+            line.many = line.many + many
         end
     end
     local all = {}
-    for _, list in ipairs({ now, ahead.soon, ahead.later, ahead.passed }) do for _, line in ipairs(list) do all[#all + 1] = line end end
+    for _, list in ipairs({ now, ahead.soon, ahead.later, ahead.passed }) do
+        for _, line in ipairs(list) do
+            if line.many then line[1] = line[1] .. (line.many > 0 and ", " .. line.many .. " needed" or "") .. line.note end
+            all[#all + 1] = line
+        end
+    end
     if #all == 0 and ns.db.itemQuestsDone then all = done end
     if #all > MOST then
         local rest = #all - MOST
