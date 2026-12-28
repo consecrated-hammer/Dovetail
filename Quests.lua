@@ -723,20 +723,23 @@ function Quests:Rewards(questID)
 end
 
 -- How the rest of the group is doing on it, as the game's own tooltip lines.
+-- The second value is true if any couldn't be read.
 function Quests:Party(questID)
-    local out = {}
+    local out, gaps = {}, false
     local read = C_TooltipInfo and C_TooltipInfo.GetQuestPartyProgress
     if not read or not IsInGroup() then return out end
     if QuestUtils_GetNumPartyMembersOnQuest and QuestUtils_GetNumPartyMembersOnQuest(questID) == 0 then return out end
     local data = read(questID, true, true) -- without the title or the player
     for _, line in ipairs(data and data.lines or {}) do
         local text = line.leftText
-        if not (issecretvalue and issecretvalue(text)) and type(text) == "string" and text:find("%S") then
+        if issecretvalue and (issecretvalue(text) or issecretvalue(line.type)) then
+            gaps = true
+        elseif type(text) == "string" and text:find("%S") then
             local c = line.leftColor
-            out[#out + 1] = { text = text, r = c and c.r or 1, g = c and c.g or 1, b = c and c.b or 1 }
+            out[#out + 1] = { text = text, kind = line.type, r = c and c.r or 1, g = c and c.g or 1, b = c and c.b or 1 }
         end
     end
-    return out
+    return out, gaps
 end
 
 function Quests:Wowhead(questID)

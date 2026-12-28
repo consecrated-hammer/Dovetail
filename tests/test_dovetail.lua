@@ -1434,6 +1434,25 @@ do
             equal(Party.cache[1].people.Ann.stale, nil, "until it isn't")
             local told = {}; for i, line in ipairs(Party:Told({ id = 1 })) do told[i] = line.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
             equal(table.concat(told, "|"), "Ann|- Wolves slain: 6/8|- Report: 0/1", "and the tooltip has it")
+            local function tip(gaps, ...)
+                local lines = {}
+                for i, text in ipairs({ ... }) do lines[i] = { text = text } end
+                local got = {}
+                for i, line in ipairs(Party:Tooltip({ id = 1 }, lines, gaps)) do got[i] = line.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+                return table.concat(got, "|")
+            end
+            local ANN = "Ann|- Wolves slain: 6/8|- Report: 0/1"
+            equal(tip(false, "Ann", "- Wolves slain: 1/8", "- Report"), ANN, "over the game's older count")
+            equal(tip(false), ANN, "or when the game has none")
+            equal(tip(true, "- Wolves slain: 1/8"), ANN, "or can't be read in full")
+            do
+                people[2] = { "Bob", "MAGE" }; onQuest[1].Bob = true
+                Party:Read(1)
+                equal(tip(false, "Bob", "- Wolves slain: 2/8", "Ann", "- Wolves slain: 1/8"), "Bob|- Wolves slain: 2/8|" .. ANN, "everyone else keeps the game's")
+                equal(tip(false, "Ann", "- Wolves slain: 1/8", "Bob", "- Wolves slain: 2/8"), ANN .. "|Bob|- Wolves slain: 2/8", "in either order")
+                equal(tip(false, "Bob", "- Wolves slain: 2/8"), "Bob|- Wolves slain: 2/8|" .. ANN, "and nobody's left out")
+                people[2], onQuest[1].Bob = nil, nil; Party:Read(1)
+            end
 
             -- Nonsense, strangers and other channels
             for _, bad in ipairs({ "1Q1p9", "1Q1p1/0", "1Q1p2/8,", "1Q1p200%", "1Q1z2/8", "2Q1p2/8", "1Q", "", "1Q1p1/99999999999", "1Q1p" .. ("2/8,"):rep(80) }) do hear(bad) end

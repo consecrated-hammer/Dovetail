@@ -217,12 +217,13 @@ function Party:Line(known, obj)
     return many, nil, stale
 end
 
--- For the tooltip, when the game has nothing to say: a name, then their counts.
-function Party:Told(quest)
+-- What Dovetail users have said, for the tooltip: a name, then their counts.
+-- With a person, only theirs.
+function Party:Told(quest, only)
     local known, out = self:For(quest), {}
     local mine = known and C_QuestLog.GetQuestObjectives(quest.id) or {}
     for _, person in ipairs(known and known.list or {}) do
-        if person.on and person.shared then
+        if person.on and person.shared and (not only or person == only) then
             out[#out + 1] = { text = painted(person), r = 1, g = 1, b = 1 }
             for index, line in ipairs(person.lines) do
                 local text = mine[index] and mine[index].text
@@ -234,6 +235,35 @@ function Party:Told(quest)
             end
         end
     end
+    return out
+end
+
+-- The game's tooltip lines, with anyone who shares speaking for themselves.
+-- With a line missing, the rest could sit under the wrong name, so none count.
+function Party:Tooltip(quest, lines, gaps)
+    if gaps or #lines == 0 then return self:Told(quest) end
+    local known, fresh, any = self:For(quest), {}, false
+    for index, person in ipairs(known and known.list or {}) do
+        -- The list is in roster order.
+        local one = self.roster and self.roster[index]
+        if one and person.on and person.shared and not person.stale then fresh[one.full], any = person, true end
+    end
+    if not any then return lines end
+    local out, skip = {}, false
+    local function tell(full)
+        for _, line in ipairs(self:Told(quest, fresh[full])) do out[#out + 1] = line end
+        fresh[full] = nil
+    end
+    for _, line in ipairs(lines) do
+        local objective = line.kind and line.kind == LINE.QuestObjective
+        local full = not objective and named(plain(line.text), self.roster, true)
+        if full or line.kind and line.kind == LINE.QuestPlayer then
+            skip = full and fresh[full] and true or false
+            if skip then tell(full) end
+        end
+        if not skip then out[#out + 1] = line end
+    end
+    for _, one in ipairs(self.roster) do if fresh[one.full] then tell(one.full) end end
     return out
 end
 

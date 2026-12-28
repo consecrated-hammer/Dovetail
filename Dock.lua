@@ -538,8 +538,7 @@ local function rewardLines(quest)
 end
 
 local function partyLines(quest)
-    local lines = ns.Quests:Party(quest.id)
-    if #lines == 0 then lines = ns.Party:Told(quest) end
+    local lines = ns.Party:Tooltip(quest, ns.Quests:Party(quest.id))
     if #lines > 0 then GameTooltip:AddLine("Party progress", 1, 0.82, 0) end
     for _, line in ipairs(lines) do GameTooltip:AddLine(line.text, line.r, line.g, line.b, true) end
 end

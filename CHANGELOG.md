@@ -25,7 +25,7 @@ Seven boars down, one to go. Now there's a bar for that.
 - Finished before everyone else? **Waiting on** says who for. Hover over a quest for the full rundown.
 - Nobody else in the party needs Dovetail. If they do have it, you share progress straight to each other, so counts keep up as the boars go down.
 - Change or turn off any of it under Quests, Display, Party in settings.
-- Got Titan Panel or another data bar? Add Dovetail to it and see what Zygor is tracking, count and all, with your guide window closed. Hover for the whole step, or click to collapse your quest list. No guide running? It shows your focused quest.
+- Got Titan Panel or another data bar? Add Dovetail to it and see what Zygor is tracking, count and all. Hover for the whole step, or click to collapse your quest list. No guide running? It shows your focused quest.
 - Right-click menus have a Wowhead link, ready to copy.
 - Titles can show how far away a quest is, and count down as you get closer. It's off until you want it, under Quests, Display in settings.
 
