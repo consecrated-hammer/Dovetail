@@ -7,6 +7,8 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
 Twenty Okra and no idea why. We've all been there.
 
 - On WoW Forever, hover over an item to see whether to keep it. The answer sits beside Dovetail's name: Keep, Keep for later, Optional or Quests done. Underneath is which quest it's for, with your count.

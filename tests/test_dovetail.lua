@@ -1652,10 +1652,10 @@ do
         ZGV.CurrentGuide = loch; ZGV.CurrentStepNum = 1
         equal(tip(732), H("Keep for later", true) .. W .. "Later x6", "coming up beats already passed"); equal(tints[2], "0.45 0.72 1.00", "in blue")
         wet.next = "LEVELING\\Loch"; equal(tip(732), H("Keep for later", true) .. W .. "Later x6", "a route in a circle ends")
-        loch.next = nil; ZGV.CurrentGuide = wet; tip(732); ZGV.CurrentGuide = loch
+        loch.next = nil
         equal(tip(732), H("Optional", true) .. W .. "Other guide x6", "another guide beats steps already behind you")
         myLevel = 32; equal(tip(732), H("Optional", true) .. "Zygor: Current guide > Passed x6", "unless it's outlevelled"); myLevel = 30
-        loch.headerdata = { next = "LEVELING\\Wetlands (27-31)" }; ZGV.CurrentGuide = wet; tip(732); ZGV.CurrentGuide = loch
+        loch.headerdata = { next = "LEVELING\\Wetlands (27-31)" }
         equal(tip(732), H("Keep for later", true) .. W .. "Later x6", "read from the header until Zygor has")
         loch.steps = { { goals = { { questid = 921 } } }, {}, { goals = { {}, { questid = 921 } } } }; ZGV.CurrentStepNum = 2
         equal(tip(732), H("Keep for later", true) .. "Zygor: Current guide > Later x6", "still ahead in this one")

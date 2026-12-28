@@ -299,17 +299,27 @@ function Catalogue:Repeats(id)
     return C_QuestLog.IsRepeatableQuest and C_QuestLog.IsRepeatableQuest(id) and "again" or nil
 end
 
+-- What Zygor goes on to after a guide. It copies this out of the header a while after loading.
+local function following(guide)
+    return guide.next or type(guide.headerdata) == "table" and guide.headerdata.next or false
+end
+
 -- The guides Zygor goes on to after this one, by guide: 1 for the next.
-local route = {}
+local route = { links = {} }
 function Catalogue:Route()
     local zgv = ns.Zygor()
     local from, list = zgv and zgv.CurrentGuide, guides()
-    if route.from ~= from or route.count ~= #list then
-        route = { from = from, count = #list, at = {} }
+    local same = route.from == from and route.count == #list
+    -- Zygor can fill in a link after the route was first read.
+    for guide, after in pairs(same and route.links or {}) do
+        if following(guide) ~= after then same = false; break end
+    end
+    if not same then
+        route = { from = from, count = #list, at = {}, links = {} }
         local guide, count = from, 0
         while type(guide) == "table" and zgv.GetGuideByTitle do
-            -- Zygor copies this out of the header a while after loading.
-            local after = guide.next or type(guide.headerdata) == "table" and guide.headerdata.next
+            local after = following(guide)
+            route.links[guide] = after
             guide = type(after) == "string" and zgv:GetGuideByTitle(after)
             if not guide or guide == from or route.at[guide] then break end
             count = count + 1
