@@ -132,13 +132,14 @@ for line in io.lines(TOC) do
             assert(rows > 2000, "and there are plenty")
             -- Repeatable, so missing from the game's own table of quests
             assert(("\n" .. ns.QuestItems):find("\n6172|1423\n", 1, true) and ("\n" .. ns.QuestData):find("\n1423|[^\n]*|The Lost Supplies\n"), "Lost Supplies is for a quest")
-            ns.QuestItems = "731|921\n732|921 902\n733|3\n734|901 903 904 921 922\n"
+            ns.QuestItems = "731|921\n732|921 902\n733|3\n734|901 903 904 921 922\n741|913 914\n"
             ns.QuestData = table.concat({ "901|1411|10.5|20.5|H|||||10||Listed Boars", "902|1411|1|2|A|||||||Listed Alliance",
                 "903|1411|1|2||5 9||||||Listed Priests", "904|||||8 9|2 8|901||||Listed Crabs", "905||||||1 2|||||Listed Humans",
                 "906|||||||901 904|1|||Listed Either", "907|||||||901 902 904|2|||Listed Some", "908|1411|1|2||||||||Listed Moved",
                 "909|||||||||||Listed Wrongly", "910|||||5||||||Listed Ours",
                 "921|1436|5|6||||||30||Westfall Stew", "922|||||||||||Gooey Pie",
-                "911|1411|3|4||||||30|Deadmines|Delving One", "912|||||||911||12|Raid|Delving Two" }, "\n") .. "\n"
+                "911|1411|3|4||||||30|Deadmines|Delving One", "912|||||||911||12|Raid|Delving Two",
+                "913|||||8||||||Mage Calling", "914|||||||||||Elven Calling" }, "\n") .. "\n"
         end
     end
 end
@@ -524,7 +525,8 @@ do -- Search
         "step", "accept Rogue Foes##106", "|only if not Mage", "step", "accept Troll Foes##107", "|only if Priest or Troll", "step",
         "talk to him to accept Fake Foes##108", "accept Spare##3 |goto Westfall 1,2",
         "step", "accept Listed Moved##908 |goto Westfall 3,4", "step", "accept Listed Wrongly##909 |only if Priest",
-        "step", "accept Listed Ours##910 |goto Westfall 5,6" }, "\n") },
+        "step", "accept Listed Ours##910 |goto Westfall 5,6",
+        "step", "accept Mage Calling##913", "|only if NightElf Mage", "step", "accept Elven Calling##914 |only if Skyborne" }, "\n") },
         { rawdata = table.concat(many, "\n", 1, 20) .. "\n" .. ("accept "):rep(300000) .. "\n" .. table.concat(many, "\n", 21) } }
     ZGV.Chains = { [103] = { "AND", 101, 102 }, [107] = { "OR", 101, 102 }, [105] = "101" }
     wow.Click(glass); equal(ns.Catalogue.busy, true, "guides are read as a search opens")
@@ -541,6 +543,7 @@ do -- Search
     type_("listed moved"); equal(texts(), "Not started|Listed Moved|- Westfall 3.0, 4.0", "Zygor's place wins")
     type_("listed wrongly"); equal(texts(), "", "so does its say on who a quest is for")
     type_("listed ours"); equal(texts(), "Not started|Listed Ours|- Westfall 5.0, 6.0", "both ways")
+    type_("calling"); equal(texts(), RETAIL and "" or "Not started|Mage Calling", "but the list knows which classes can, if Zygor only sends one race")
     type_("oe"); equal(texts(), "", "two letters are too few")
     type_("errand"); equal(S.rows[1].text.text, "Not started (25 of 40)", "long lists are cut, and say so")
     type_(""); db.findZone, db.findWhich = true, "new"; ns.Refresh()
@@ -1637,6 +1640,7 @@ do
         local function H(verdict, more) return " |Dovetail" .. (more and " (Shift for more)" or "") .. " > " .. verdict .. "|" end
         local function add(guide) table.insert(ZGV.registeredguides, guide); tip(732); for _ = 1, 4 do flush() end; equal(C.busy, false, "a new guide is read") return guide end
         local L = "    "
+        equal(tip(741), H("Optional") .. "Mage Calling > Not in Zygor", "one Zygor only sends another race to")
         -- Listed, but in no guide
         equal(tip(732), H("Optional", true) .. "Westfall Stew > Not in Zygor", "a quest to come, less the other faction's")
         shift = true; equal(tip(732), H("Optional") .. "Westfall Stew (from level 30) > Not in Zygor", "Shift adds the level"); shift = false

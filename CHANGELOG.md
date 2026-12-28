@@ -11,6 +11,7 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Waiting on** now says how far along they are, like "Waiting on Thrall [7/8]". One more boar, no pressure.
 - On WoW Forever, item tooltips know about over 100 more items for quests you can repeat, such as Lost Supplies, Thunderbrew and the Darkmoon Faire hand-ins. They say Repeatable, so you know there's always another.
+- Class quests show up for every race that can do them. Skyborne druids, your Curative Animal Salve is accounted for.
 
 ## [1.4.0] - 2026-12-28
 

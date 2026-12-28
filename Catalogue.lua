@@ -21,6 +21,7 @@ local levels, dungeons = {}, {} -- the lowest level that can start it, and where
 local guided, barred = {}, {}
 local starts, uses = {}, {} -- by quest ID, the Zygor guides that pick it up, and that get an item for it
 local others = {} -- quests in the list for another class, race or faction
+local ours = {} -- and those it names this class for
 local wanted = {} -- by item ID, from Zygor: how many each quest needs, by quest ID
 local revision, scanned = 0, 0
 local cache = {}
@@ -65,6 +66,7 @@ local function readList(room)
         listAt, room = after, room - TASK
         if id and (faction == "" or faction == me.faction) and has(classes, me.class) and has(races, me.race) then
             id = tonumber(id)
+            ours[id] = classes ~= "" or nil
             levels[id], dungeons[id] = tonumber(level), dungeon ~= "" and dungeon or nil
             put(id, title, map ~= "" and mapName(tonumber(map)) or nil, tonumber(x), tonumber(y))
             if first ~= "" then firsts[id], needs[id] = first, tonumber(need) end
@@ -76,12 +78,16 @@ local function readList(room)
     return room
 end
 
+-- Whether Zygor says a quest isn't for this character. It only sends some races
+-- to a class quest, such as Night Elf druids, so the list decides those.
+local function ruledOut(id) return barred[id] and guided[id] == nil and not ours[id] or false end
+
 -- ── Zygor's guides ────────────────────────────────────────────────────────
 
 local RACES = { "HUMAN", "ORC", "DWARF", "NIGHTELF", "UNDEAD", "SCOURGE", "TAUREN", "GNOME", "TROLL", "GOBLIN", "BLOODELF",
     "DRAENEI", "WORGEN", "PANDAREN", "NIGHTBORNE", "HIGHMOUNTAINTAUREN", "HMTAUREN", "VOIDELF", "LIGHTFORGEDDRAENEI",
     "LFDRAENEI", "ZANDALARITROLL", "ZTROLL", "KULTIRAN", "DARKIRONDWARF", "VULPERA", "MAGHARORC", "MECHAGNOME", "DRACTHYR",
-    "EARTHEN", "HARANIR" }
+    "EARTHEN", "HARANIR", "SKYBORNE" }
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "MONK",
     "DRUID", "DEMONHUNTER", "EVOKER" }
 local SHORT = { UNDEAD = "SCOURGE", HMTAUREN = "HIGHMOUNTAINTAUREN", LFDRAENEI = "LIGHTFORGEDDRAENEI", ZTROLL = "ZANDALARITROLL" }
@@ -275,13 +281,13 @@ end
 
 -- A quest's title and lowest level, if it's one this character can do.
 function Catalogue:Mine(id)
-    if barred[id] and guided[id] == nil then return nil end
+    if ruledOut(id) then return nil end
     return titles[id], levels[id]
 end
 
 -- Whether it's one this character can't do.
 function Catalogue:Barred(id)
-    return guided[id] == nil and (barred[id] or others[id]) or false
+    return ruledOut(id) or guided[id] == nil and others[id] or false
 end
 
 -- The Zygor guides a quest is in: the ones that pick it up, if any do.
@@ -351,7 +357,7 @@ local function search(words, here, filters)
     if cache.key == key and cache.revision == revision and cache.here == here then return cache.found end
     local found, rank = {}, {}
     for id, text in pairs(keys) do
-        local all, name = not (barred[id] and guided[id] == nil), nil
+        local all, name = not ruledOut(id), nil
         if filters.zone and zones[id] ~= here or filters.dungeon and not dungeons[id] then all = false end
         for _, word in ipairs(all and words or {}) do
             if not text:find(word, 1, true) then all = false; break end
