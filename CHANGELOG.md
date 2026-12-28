@@ -7,6 +7,8 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-28
+
 Seven boars down, one to go. Now there's a bar for that.
 
 - Objectives with something to count have a thin progress bar, in Zygor's own colour.
