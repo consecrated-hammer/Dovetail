@@ -1630,7 +1630,7 @@ do
         equal(tip(737), H .. "Later in Wetlands (27-29): Gooey Pie", "Zygor can be the only one to know, and may not say how many")
         equal(tip(736), "", "words in a tip don't count"); equal(tip(731), H .. "Later in Wetlands (27-29): Westfall Stew", "nor another class's quest")
         -- Hand-ins that name their quest further down the step
-        ZGV.registeredguides[#ZGV.registeredguides + 1] = { title = "Events Guides\\Darkmoon Faire\\Elwynn Forest\\Yebb", title_short = "Yebb",
+        ZGV.registeredguides[#ZGV.registeredguides + 1] = { title = "EVENTS\\Darkmoon Faire\\Elwynn Forest\\Yebb", title_short = "Yebb",
             rawdata = "step\ncollect 5 Small Furry Paw##5134 |goto The Barrens 50,21 |n\ntalk Yebb##14829\n\taccept Small Furry Paws##7899 |goto Elwynn Forest 40,69 |or\n"
             .. "accept Something Else##7898\nstep\ncollect 4 Rope Ladder##5135 |n\nstep\naccept Not This One##7897" }
         tip(732); for _ = 1, 4 do flush() end
