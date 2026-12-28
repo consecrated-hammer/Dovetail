@@ -219,6 +219,14 @@ local function controlsTab(panel, y)
     y = check(panel, y, "Tooltips", "Details on hover.", "tooltips")
     y, row = check(panel, y, "Rewards in tooltips", "Gold, XP and items. Needs Tooltips.", "tooltipRewards")
     needs(panel, "tooltips", row)
+    if ns.Catalogue.own then
+        _, y = UI.Header(panel, "Item tooltips", y)
+        y = check(panel, y, "Quests for an item", "Which ones need it, now or later.", "itemQuests")
+        y, row = check(panel, y, "Zygor guide", "Which guide the quest is in.", "itemQuestsGuide")
+        needs(panel, "itemQuests", row)
+        y, row = check(panel, y, "Finished quests", "When nothing else needs the item.", "itemQuestsDone")
+        needs(panel, "itemQuests", row)
+    end
     _, y = UI.Header(panel, "Quest items", y)
     y = check(panel, y, "Item buttons", "Usable quest items beside the list.", "items")
     y, row, button = choice(panel, y, "Item side", "Which side of the list they sit on. Needs Item buttons.", "itemSide",
@@ -226,7 +234,7 @@ local function controlsTab(panel, y)
     needs(panel, "items", row, button)
     y, row = slider(panel, y, "Item size", "Needs Item buttons.", "itemSize", 16, 48, 1)
     needs(panel, "items", row)
-    return reset(panel, y, "controls", { "leftClick", "rightClick", "wowhead", "tooltips", "tooltipRewards", "items", "itemSide", "itemSize", "hideClick" })
+    return reset(panel, y, "controls", { "leftClick", "rightClick", "wowhead", "tooltips", "tooltipRewards", "itemQuests", "itemQuestsGuide", "itemQuestsDone", "items", "itemSide", "itemSize", "hideClick" })
 end
 
 -- Hidden quests, each with a button to bring it back.

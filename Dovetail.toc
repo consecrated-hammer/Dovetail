@@ -1,7 +1,7 @@
 ## Interface: 120107
 ## Title: Dovetail
 ## Author: consecrated-hammer
-## Version: 1.3.0
+## Version: 1.4.0
 ## X-ReleaseDate: 2026-12-28
 ## Notes: A collapsible quest list, under Zygor's guide window or on its own.
 ## X-Curse-Project-ID: 1896335
@@ -22,6 +22,7 @@ Party.lua
 Share.lua
 QuestData_Camelot.lua
 Catalogue.lua
+Needed.lua
 Others.lua
 Broker.lua
 Items.lua

@@ -21,6 +21,7 @@ OUT = Path(__file__).resolve().parent.parent / "QuestData_Camelot.lua"
 REPO = "WoW-Forever-Addons/dondata"
 IDS = "https://wago.tools/db2/QuestV2/csv?product=wowf"
 LEAST = 4000  # fewer than this means a source changed shape
+LEAST_ITEMS = 2000
 # Where each fact sits in a DonData row, counted from 0.
 MAP, X, Y, FACTION, LEVEL, PREREQS, FLAGS, CLASSES, RACES, NEED, NAME, DUNGEON = 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 14
 KINDS = {81: "Dungeon", 62: "Raid"}  # the game's quest types
@@ -101,6 +102,35 @@ def chain(quests):
     return firsts
 
 
+def wanted(att, extra, kept):
+    """The quests each item is for: what they ask for, use, or hand over."""
+    out = {}
+    for item, quests in table(att, "ATT_QUESTITEMS").items():
+        out.setdefault(item, set()).update(quests)
+    for source, name in ((att, "ATT_OBJECTIVES"), (extra, "EXTRA_OBJECTIVES")):
+        for quest, goals in objectives(source, name):
+            for item in goals:
+                out.setdefault(item, set()).add(quest)
+    lines = []
+    for item, quests in sorted(out.items()):
+        quests = sorted(quests & kept)
+        if quests:
+            lines.append(f"{item}|{' '.join(map(str, quests))}")
+    return lines
+
+
+def objectives(source, name):
+    """(quest, item IDs) from rows like [6]={[1]={{creatures},{items},{places}}}."""
+    start = re.search(rf"^ns\.{name}\s*=\s*\{{", source, re.M)
+    if not start:
+        raise ValueError(f"no {name} table")
+    body = source[start.end():]
+    body = body[:re.search(r"^\}", body, re.M).start()]
+    for row in re.finditer(r"^\[(\d+)\]=\{(\[\d+\]=.*)$", body, re.M):
+        lists = re.findall(r"\[\d+\]=\{\{[^{}]*\},\{([^{}]*)\}", row[2])
+        yield int(row[1]), [int(item) for one in lists for item in re.findall(r"(?<![\w\"])\d+(?![\w\"])", one)]
+
+
 def build(att, extra, ids):
     game = {int(row["ID"]) for row in csv.DictReader(io.StringIO(ids))}
     quests = table(att, "ATT_QUESTS")
@@ -162,6 +192,11 @@ if ns.TASKS then return end -- Retail
 ns.QuestData = [==[
 """
 
+ITEMS = """
+-- The quests each item is for: item|quests
+ns.QuestItems = [==[
+"""
+
 
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -177,14 +212,17 @@ def main():
     lines = build(att, extra, ids)
     if len(lines) < LEAST:
         sys.exit(f"Only {len(lines)} quests: a source has changed shape")
-    text = HEADER.format(repo=REPO, commit=commit, license=notice[0].rstrip()) + "\n".join(lines) + "\n]==]\n"
+    items = wanted(att, extra, {int(line.split("|")[0]) for line in lines})
+    if len(items) < LEAST_ITEMS:
+        sys.exit(f"Only {len(items)} items: a source has changed shape")
+    text = HEADER.format(repo=REPO, commit=commit, license=notice[0].rstrip()) + "\n".join(lines) + "\n]==]\n" + ITEMS + "\n".join(items) + "\n]==]\n"
     old = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
     row = re.compile(r"^\d+\|.*$", re.M)
-    was, now = set(row.findall(old)), set(lines)
+    was, now = set(row.findall(old)), set(lines + items)
     if not args.check:
         OUT.write_text(text, encoding="utf-8")
     located, levelled, inside = (sum(line.split("|")[at] != "" for line in lines) for at in (1, 9, 10))
-    print(f"{len(lines)} quests, {located} with a start, {levelled} with a level, {inside} for dungeons and raids, "
+    print(f"{len(lines)} quests, {located} with a start, {levelled} with a level, {inside} for dungeons and raids, {len(items)} items, "
           f"{len(text) // 1024} KB; "
           f"{len(now - was)} lines new or changed, {len(was - now)} gone")
 

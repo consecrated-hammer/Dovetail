@@ -56,6 +56,7 @@ local log = {
 local watches = { 1, 2 }
 local function find(id) for i, q in ipairs(log) do if q.questID == id then return i, q end end end
 C_QuestLog = {
+    IsQuestFlaggedCompleted = function() return false end,
     GetNumQuestLogEntries = function() return #log end,
     GetInfo = function(i) return log[i] end,
     GetNumQuestWatches = function() return #watches end,
@@ -107,6 +108,10 @@ ObjectiveTrackerFrame = CreateFrame("Frame")
 ObjectiveTrackerFrame.Header = header()
 ObjectiveTrackerFrame.Hide = function() error("the managed tracker must never be hidden") end
 
+local hooked
+Enum = Enum or {}; Enum.TooltipDataType = { Item = 0 }
+TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) hooked = fn end }
+
 -- ── Load as the TOC does ──────────────────────────────────────────────────
 local ns = wow.LoadHammerCore("Libs/HammerCore", NAME)
 for line in io.lines(TOC) do
@@ -120,10 +125,17 @@ for line in io.lines(TOC) do
                 if one:match("^%d+|%d*|[%d.]*|[%d.]*|[AH]?|[%d ]*|[%d ]*|[%d ]*|%d*|%d*|[^|]*|[^|]+$") then whole = whole + 1 end
             end
             equal(whole, lines, "every quest in the list reads"); assert(lines > 4000, "and there are plenty")
+            local rows = 0
+            for one in ns.QuestItems:gmatch("[^\n]+") do
+                rows = rows + 1; assert(one:match("^%d+|%d[%d ]*$"), "every quest item reads: " .. one)
+            end
+            assert(rows > 2000, "and there are plenty")
+            ns.QuestItems = "731|921\n732|921 902\n733|3\n734|901 903 904 921 922\n"
             ns.QuestData = table.concat({ "901|1411|10.5|20.5|H|||||10||Listed Boars", "902|1411|1|2|A|||||||Listed Alliance",
                 "903|1411|1|2||5 9||||||Listed Priests", "904|||||8 9|2 8|901||||Listed Crabs", "905||||||1 2|||||Listed Humans",
                 "906|||||||901 904|1|||Listed Either", "907|||||||901 902 904|2|||Listed Some", "908|1411|1|2||||||||Listed Moved",
                 "909|||||||||||Listed Wrongly", "910|||||5||||||Listed Ours",
+                "921|1436|5|6||||||30||Westfall Stew", "922|||||||||||Gooey Pie",
                 "911|1411|3|4||||||30|Deadmines|Delving One", "912|||||||911||12|Raid|Delving Two" }, "\n") .. "\n"
         end
     end
@@ -1586,6 +1598,61 @@ do
     entry.OnClick(nil, "LeftButton"); equal(ns.Dock:Folded(), folded, "and opens it")
     ns.db.panelClick = "settings"; equal(B.ClickLabel(), "settings", "or opens settings"); ns.db.panelClick = "fold"
     LibStub = nil
+end
+
+-- Which quests an item is for, on its tooltip
+do
+    local N, C, db = ns.Needed, ns.Catalogue, ns.db
+    if RETAIL then
+        equal(C.own, false, "Forever only"); equal(hooked, nil, "so Retail's tooltips are left alone")
+    else
+        assert(hooked, "item tooltips are watched")
+        local names = { [731] = "Pepper", [732] = "Okra", [733] = "Oats", [734] = "Salt", [735] = "Wolf Fang", [736] = "Sage", [737] = "Rope" }
+        C_Item = C_Item or {}; C_Item.GetItemNameByID = function(id) return names[id] end
+        local done, realDone, realGuides = {}, C_QuestLog.IsQuestFlaggedCompleted, ZGV.registeredguides
+        C_QuestLog.IsQuestFlaggedCompleted = function(id) return done[id] or false end
+        local function tip(id, on)
+            local said, add = {}, (on or GameTooltip).AddLine
+            ;(on or GameTooltip).AddLine = function(_, text) said[#said + 1] = text end
+            hooked(on or GameTooltip, { id = id }); (on or GameTooltip).AddLine = add
+            return table.concat(said, "|")
+        end
+        local H = " |Dovetail|"
+        equal(tip(732), H .. "Later: Westfall Stew (from level 30)", "a quest to come, less the other faction's")
+        myLevel = 30; equal(tip(732), H .. "Later: Westfall Stew", "with no level once it's high enough")
+        -- Zygor's counts
+        ZGV.registeredguides[#ZGV.registeredguides + 1] = { title_short = "Wetlands (27-29)", rawdata = "step\ncollect 3 Okra##732 |q 921/4 |goto Westfall/0 1,2\n"
+            .. "\tcollect 2 Okra##732 |q 921/4\ncollect 9 Okra##732 |n\nbuy Rope##737 |q 922/1\n|tip collect 5 Sage##736 |q 922/1\ncollect 8 Pepper##731 |q 104/1" }
+        tip(732); for _ = 1, 4 do flush() end; equal(C.busy, false, "a new guide is read")
+        equal(tip(732), H .. "Earlier in Wetlands (27-29): Westfall Stew, needed 3", "how many, the most it ever asks for")
+        myLevel = 29; equal(tip(732), H .. "Later in Wetlands (27-29): Westfall Stew, needs 3", "and which guide")
+        db.itemQuestsGuide = false; equal(tip(732), H .. "Later: Westfall Stew, needs 3 (from level 30)", "or the level, if that's off"); db.itemQuestsGuide = true
+        equal(tip(737), H .. "Later in Wetlands (27-29): Gooey Pie", "Zygor can be the only one to know, and may not say how many")
+        equal(tip(736), "", "words in a tip don't count"); equal(tip(731), H .. "Later in Wetlands (27-29): Westfall Stew", "nor another class's quest")
+        -- Where it is in the guide
+        ZGV.CurrentGuide = { steps = { { goals = { { questid = 921 } } }, {}, { goals = { {}, { questid = 921 } } } } }; ZGV.CurrentStepNum = 2
+        equal(tip(732), H .. "Later in this guide: Westfall Stew, needs 3", "still ahead")
+        ZGV.CurrentGuide.steps[3] = {}; ZGV.CurrentGuide.steps[4] = {}
+        equal(tip(732), H .. "Later in Wetlands (27-29): Westfall Stew, needs 3", "already passed")
+        local real = ZGV.CurrentGuide; ZGV.CurrentGuide = ZGV.registeredguides[#ZGV.registeredguides]
+        equal(tip(732), H .. "Earlier in this guide: Westfall Stew, needed 3", "in the very guide you're on"); ZGV.CurrentGuide = real; ZGV.CurrentStepNum = 1
+        equal(tip(732), H .. "Later in this guide: Westfall Stew, needs 3", "and back again"); ZGV.CurrentGuide, ZGV.CurrentStepNum = nil, nil
+        -- In the log
+        equal(tip(733), H .. "Needed: Spare 0/1", "one you're on, with its count")
+        local spare = select(2, find(3)); local was = spare.objectives
+        spare.objectives = { { text = "0/4 Wolf Fang", numFulfilled = 0, numRequired = 4 }, { text = "Wolf Fang Necklace: 0/1", numRequired = 1 } }
+        equal(tip(735), H .. "Needed: Spare 0/4", "even if no list knows it"); equal(tip(733), H .. "Needed: Spare", "or it isn't an objective")
+        spare.objectives = was
+        -- Order, and how many
+        equal(tip(734), H .. "Later: Listed Boars|Later: Listed Crabs|Later in Wetlands (27-29): Westfall Stew|+1 more", "three, and how many more")
+        done[901], done[904], done[921] = true, true, true
+        equal(tip(734), H .. "Later in Wetlands (27-29): Gooey Pie", "finished ones give way"); equal(tip(732), H .. "Quest done: Westfall Stew", "unless they're all there is")
+        db.itemQuestsDone = false; equal(tip(732), "", "which can be off"); db.itemQuestsDone = true
+        db.itemQuests = false; equal(tip(734), "", "as can the lot"); db.itemQuests = true
+        equal(tip(5), "", "nothing to say about the rest"); equal(tip(732, CreateFrame("GameTooltip")), "", "or in comparison tooltips")
+        issecretvalue = function(v) return v == 732 end; equal(tip(732), "", "a secret item is left alone"); issecretvalue = nil
+        myLevel = 20; C_QuestLog.IsQuestFlaggedCompleted, ZGV.registeredguides = realDone, realGuides
+    end
 end
 
 -- Every default is still on a page

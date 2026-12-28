@@ -78,6 +78,9 @@ ns.DEFAULTS = {
     tooltips = true,
     tooltipRewards = true,
     wowhead = true,           -- a link in the quest menu
+    itemQuests = true,        -- on item tooltips; Forever
+    itemQuestsGuide = true,
+    itemQuestsDone = true,
     items = true,
     itemSize = 26,
     itemSide = "auto",        -- auto | left | right
@@ -95,6 +98,9 @@ ns.MIN_HEIGHT, ns.MAX_HEIGHT = 120, 800
 ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
+    { version = "1.4.0", date = "2026-12-28", items = {
+        { title = "Is this for a quest?", text = "On WoW Forever, hover over an item to see which quest needs it, now or later on. Zygor adds how many, and which guide it's in. Once the quest is done, it says that too.", page = "Quests" },
+    } },
     { version = "1.3.0", date = "2026-12-28", items = {
         { title = "Progress bars", text = "Objectives with something to count have a thin bar that fills as you go." },
         { title = "A flash for finishing", text = "Objectives and quests glow as you complete them. There's an optional sound too, under Quests, Display in settings." },
@@ -301,6 +307,7 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         ns.ready = true
         ns.Share:Start()
         ns.Dock:Start()
+        ns.Needed:Start()
         C_Timer.After(3, function() ns.Setup:Ask() end)
     end
 end)

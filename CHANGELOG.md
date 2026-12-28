@@ -7,6 +7,11 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Twenty Okra and no idea why. We've all been there.
+
+- On WoW Forever, hover over an item to see which quest needs it. That covers quests you're on, with your count, and ones you haven't reached yet. Got Zygor? You'll also see how many to keep, and which guide the quest is in.
+- When the quest is done, the tooltip says so. Each part has a switch under Quests, Controls in settings.
+
 ## [1.3.0] - 2026-12-28
 
 Seven boars down, one to go. Now there's a bar for that.

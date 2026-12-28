@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- Quests that aren't in the log, for search: Dovetail's own list on Forever
 -- (QuestData_Camelot.lua), and Zygor's guides wherever they're installed.
--- Nothing is read until the first search, and nothing is saved.
+-- Nothing is read until a search or an item tooltip needs it, and nothing is saved.
 
 local Catalogue = {}
 ns.Catalogue = Catalogue
@@ -19,6 +19,8 @@ local levels, dungeons = {}, {} -- the lowest level that can start it, and where
 -- By quest ID, from Zygor: true once it has said where, false if only that it's
 -- one for this character. Its word beats the list's either way.
 local guided, barred = {}, {}
+local starts, uses = {}, {} -- by quest ID, the first Zygor guide to pick it up, and to get an item for it
+local wanted = {} -- by item ID, from Zygor: how many each quest needs, by quest ID
 local revision, scanned = 0, 0
 local cache = {}
 
@@ -45,6 +47,7 @@ local function has(list, id)
 end
 
 Catalogue.own = ns.QuestData ~= nil -- whether this client has one
+local items = "\n" .. (ns.QuestItems or "")
 local listAt = Catalogue.own and 1 -- nil once it's all read
 -- Reads on through the list. Returns the room left.
 local function readList(room)
@@ -107,7 +110,7 @@ end
 -- Guide text has a line per task: accept Hidden Enemies##5726 |goto Orgrimmar/0 31.75,37.82
 -- Reads on from a place in it. Returns the room left, and where to go on from
 -- if that ran out first.
-local function read(text, at, room)
+local function read(text, at, room, guide)
     while true do
         local first, last = text:find("accept ", at, true)
         if not first then return room - (#text - at) end
@@ -128,6 +131,7 @@ local function read(text, at, room)
                     if zone == "" then zone = nil end
                     put(id, title:match("^%s*(.-)%s*$"), zone, tonumber(x), tonumber(y))
                     guided[id] = zone ~= nil
+                    starts[id] = starts[id] or guide
                 else
                     barred[id] = true
                 end
@@ -135,6 +139,33 @@ local function read(text, at, room)
         end
         if room <= 0 then return room, at end
     end
+end
+
+-- Items a guide has you get for a quest: collect 3 Okra##732 |q 38/4
+local GETS = { "collect ", "buy ", "bank " }
+local function gather(text, guide)
+    local count = 0
+    for _, verb in ipairs(GETS) do
+        local first, last = text:find(verb, 1, true)
+        while first do
+            local before = first == 1 and "\n" or text:sub(first - 1, first - 1)
+            local stop = text:find("\n", last, true) or #text + 1
+            if before == "\n" or before == "\t" then
+                local line = text:sub(last + 1, stop - 1)
+                local many, item = line:match("^(%d*)[^|#]*##(%d+)")
+                local quest = item and tonumber(line:match("|q (%d+)"))
+                if quest then
+                    item, many, count = tonumber(item), tonumber(many), count + 1
+                    local quests = wanted[item] or {}
+                    wanted[item] = quests
+                    uses[quest] = uses[quest] or guide
+                    quests[quest] = many and math.max(many, quests[quest] or 0) or quests[quest] or false
+                end
+            end
+            first, last = text:find(verb, stop, true)
+        end
+    end
+    return count * TASK
 end
 
 local function guides()
@@ -149,7 +180,10 @@ local function scan()
     while scanned < #list and room > 0 do
         local guide, on = list[scanned + 1], nil
         local text = type(guide) == "table" and guide.rawdata
-        if type(text) == "string" then room, on = read(text, place, room) end
+        if type(text) == "string" then
+            if Catalogue.own and place == 1 then room = room - gather(text, guide) end
+            room, on = read(text, place, room, guide)
+        end
         place = on or 1
         if not on then scanned = scanned + 1 end
     end
@@ -194,15 +228,37 @@ end
 
 -- ── Searching ─────────────────────────────────────────────────────────────
 
--- Called as a search opens: reads whatever hasn't been read yet.
-function Catalogue:Open()
-    if not ns.db.searchAll then return end
+-- Reads whatever hasn't been read yet.
+function Catalogue:Read()
     if not who then whoAmI() end
     if not self.busy and (listAt or scanned < #guides()) then
         self.busy = true
         C_Timer.After(0, scan)
     end
 end
+
+-- Called as a search opens.
+function Catalogue:Open()
+    if ns.db.searchAll then self:Read() end
+end
+
+-- The quests an item is for, by ID: how many it needs, or false if nothing says.
+function Catalogue:Wanted(item)
+    local out = {}
+    local listed = items:match("\n" .. item .. "|([%d ]+)")
+    for id in (listed or ""):gmatch("%d+") do out[tonumber(id)] = false end
+    for id, many in pairs(wanted[item] or {}) do out[id] = many end
+    return out
+end
+
+-- A quest's title and lowest level, if it's one this character can do.
+function Catalogue:Mine(id)
+    if barred[id] and guided[id] == nil then return nil end
+    return titles[id], levels[id]
+end
+
+-- The Zygor guide a quest is in: the one that picks it up, if any does.
+function Catalogue:Guide(id) return starts[id] or uses[id] end
 
 -- Whether there's anywhere to find quests that aren't in the log.
 function Catalogue:Any()
