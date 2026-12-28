@@ -54,7 +54,7 @@ hides the numbers, the last known ones stay, dimmed. Parties only, not raids.
 
 - **Party dots:** one per person in party order. A ring is on it, full is done, faint grey doesn't have it.
 - **Party progress:** one line per objective. Automatic shows it on every quest with up to two others, and on the focused or last progressed quest with more.
-- **Waiting on:** who still has some to go once you're done.
+- **Waiting on:** who still has some to go once you're done, and how much.
 - **Share progress:** party members with Dovetail send each other their counts, so they're quicker and exact.
 
 `Share.lua` sends only what's changed, one message a second at most, and nothing

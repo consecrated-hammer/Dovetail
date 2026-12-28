@@ -1195,8 +1195,8 @@ function Dock:Layout(quests)
                 end
             end
             if party and quest.complete and ns.db.partyWaiting and not shut then
-                local said, stale = ns.Party:Waiting(party)
-                if said then y = partyRow(quest, said, nil, stale, icon and indent or PAD + 8, y, math.max(7, size - 1)) end
+                local said, shorter, stale = ns.Party:Waiting(party)
+                if said then y = partyRow(quest, said, shorter, stale, icon and indent or PAD + 8, y, math.max(7, size - 1)) end
             end
         end
     end

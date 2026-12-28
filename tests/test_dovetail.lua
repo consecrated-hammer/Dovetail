@@ -1382,8 +1382,13 @@ do
 
         -- Waiting on
         reset(A, B); has(2, "Ann", "Oats: 1/6"); has(2, BO, "Oats: 6/6"); read()
-        sees("- Ready for turn-in|Waiting on Ann", "says who isn't done"); equal(dots("[12] Harvest"), "ring full  ", "beside the dots")
-        said[2] = nil; onQuest[2] = nil; has(2, "Ann", "Oats: 1/6"); has(2, BO, "Oats: 2/6"); read(); sees("Waiting on 2", "or how many")
+        sees("- Ready for turn-in|Waiting on Ann [1/6]", "says who isn't done, and how far along they are"); equal(dots("[12] Harvest"), "ring full  ", "beside the dots")
+        said[2] = nil; onQuest[2] = nil; has(2, "Ann", "Oats: 1/6"); has(2, BO, "Oats: 2/6"); read()
+        sees("Waiting on Ann [1/6], Bo [2/6]|", "both, with their counts"); wide = 9999; S:Render(); sees("Waiting on 2|", "or how many, if that's too long"); wide = 0
+        reset(A); has(2, "Ann", "Oats: 5/6", "Hay: 6/6", "Corn: 1/4", "Bales: 50%"); read()
+        sees("Waiting on Ann [5/6] [1/4] [50%]|", "everything they have left"); wide = 9999; S:Render(); sees("Waiting on Ann [1/4]|", "or what's furthest behind"); wide = 0
+        reset(A, B, C); for _, name in ipairs({ "Ann", BO, "Cy" }) do has(2, name, "Oats: 1/6") end; read(); sees("Waiting on 3|", "a crowd is only counted")
+        reset(A, B); has(2, "Ann", "Oats: 1/6"); has(2, BO, "Oats: 2/6"); read()
         ns.db.partyWaiting = false; S:Render(); misses("Waiting", "optional"); ns.db.partyWaiting = true
 
         -- A fight that hides the numbers, one way or another

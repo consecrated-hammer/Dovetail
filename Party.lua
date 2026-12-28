@@ -267,7 +267,21 @@ function Party:Tooltip(quest, lines, gaps)
     return out
 end
 
+-- What someone has left, as "[7/8] [1/4]", and only what's furthest behind.
+local function left(person)
+    local all, least, part = "", "", nil
+    for _, line in ipairs(person.lines or {}) do
+        if line.short and not line.done then
+            local text, done = " [" .. line.short .. "]", line.need > 0 and line.have / line.need or 0
+            all = all .. text
+            if not part or done < part then least, part = text, done end
+        end
+    end
+    return all, least
+end
+
 -- For a quest that's ready to hand in while someone else is known to be short.
+-- Names one or two with their counts, and a shorter one if that doesn't fit.
 function Party:Waiting(known)
     local out, stale = {}, false
     for _, person in ipairs(known.list) do
@@ -277,7 +291,12 @@ function Party:Waiting(known)
         end
     end
     if #out == 0 then return nil end
-    return "Waiting on " .. (#out == 1 and painted(out[1]) or #out), stale
+    local many = "Waiting on " .. #out
+    if #out > 2 then return many, nil, stale end
+    local all, least = left(out[1])
+    local one = "Waiting on " .. painted(out[1])
+    if #out == 1 then return one .. all, one .. least, stale end
+    return one .. all .. ", " .. painted(out[2]) .. left(out[2]), many, stale
 end
 
 -- With three or more others, Automatic keeps the lines to the focused quest and

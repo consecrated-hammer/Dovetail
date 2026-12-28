@@ -7,6 +7,10 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-28
+
+- **Waiting on** now says how far along they are, like "Waiting on Thrall [7/8]". One more boar, no pressure.
+
 ## [1.4.0] - 2026-12-28
 
 Twenty Okra and no idea why. We've all been there.
