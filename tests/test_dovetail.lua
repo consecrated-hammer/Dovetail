@@ -1627,7 +1627,7 @@ do
             hooked(on, { id = id, guid = guid, dataInstanceID = 77 }); on.AddLine, on.AddDoubleLine = single, double
             return (table.concat(said, "|"):gsub("\195\151", "x"))
         end
-        local function H(verdict, more) return " |Dovetail" .. (more and " (Shift)" or "") .. " > " .. verdict .. "|" end
+        local function H(verdict, more) return " |Dovetail" .. (more and " (Shift for more)" or "") .. " > " .. verdict .. "|" end
         local function add(guide) table.insert(ZGV.registeredguides, guide); tip(732); for _ = 1, 4 do flush() end; equal(C.busy, false, "a new guide is read") return guide end
         local L = "    "
         -- Listed, but in no guide

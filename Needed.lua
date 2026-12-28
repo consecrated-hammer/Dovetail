@@ -222,7 +222,7 @@ function Needed.Tooltip(tooltip, data)
         tooltip:AddDoubleLine(left, right, one[1], one[2], one[3], two[1], two[2], two[3])
     end
     tooltip:AddLine(" ")
-    add("Dovetail" .. (more and not all and " |cff808080(Shift)|r" or ""), verdict, COLOURS.name, COLOURS[tint])
+    add("Dovetail" .. (more and not all and " |cff808080(Shift for more)|r" or ""), verdict, COLOURS.name, COLOURS[tint])
     for _, line in ipairs(lines) do
         add(line[1], line[2], (line[4] or line[3] == "done") and COLOURS.done or COLOURS.text, COLOURS[line[3]])
     end
