@@ -101,7 +101,7 @@ ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
     { version = "1.6.0", date = "2026-12-30", items = {
-        { title = "A nicer bit of joinery", text = "Dovetail's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window. Your quest tracker looks the same as ever.", kind = "new" },
+        { title = "A nicer bit of joinery", text = "Dovetail's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window, or go Random for a new look every time. Your quest tracker looks the same as ever.", kind = "new" },
         { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", client = "forever", kind = "new" },
     } },
     { version = "1.5.0", date = "2026-12-28", items = {
