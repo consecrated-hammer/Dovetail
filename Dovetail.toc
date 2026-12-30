@@ -1,8 +1,8 @@
 ## Interface: 120107
 ## Title: Dovetail
 ## Author: consecrated-hammer
-## Version: 1.5.0
-## X-ReleaseDate: 2026-12-28
+## Version: 1.6.0
+## X-ReleaseDate: 2026-12-30
 ## Notes: A collapsible quest list, under Zygor's guide window or on its own.
 ## X-Curse-Project-ID: 1896335
 ## X-CurseForge: https://www.curseforge.com/wow/addons/dovetail

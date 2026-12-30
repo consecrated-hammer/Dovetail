@@ -287,7 +287,11 @@ local function hiddenTab(panel, y)
         return bottom - 48
     end
     UI.OnRefresh(panel, render)
-    ns.HiddenChanged = function() if panel.hcRefreshAll then panel.hcRefreshAll() end end
+    local function refresh() if panel.hcRefreshAll then panel.hcRefreshAll() end end
+    local function export() ns.HiddenChanged = refresh end
+    -- A theme's own copy of this page takes over when it comes back.
+    panel.hcRestore = export
+    export()
     panel.hiddenRows = rows
     return render()
 end

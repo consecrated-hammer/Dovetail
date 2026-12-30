@@ -100,6 +100,10 @@ ns.MIN_HEIGHT, ns.MAX_HEIGHT = 120, 800
 ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
+    { version = "1.6.0", date = "2026-12-30", items = {
+        { title = "A nicer bit of joinery", text = "Dovetail's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window. Your quest tracker looks the same as ever.", kind = "new" },
+        { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", client = "forever", kind = "new" },
+    } },
     { version = "1.5.0", date = "2026-12-28", items = {
         { title = "How long's the wait?", text = "Finished before your party? Waiting on now shows how far along they are, like [7/8]." },
         { title = "Lost Supplies, found", text = "On WoW Forever, item tooltips know about over 100 more items for quests you can repeat, and say Repeatable.", page = "Quests" },
@@ -181,6 +185,8 @@ HC:Init({
         leftClick = function() ns.Broker.Click() end,
         leftClickLabel = function() return ns.Broker.ClickLabel() end,
     },
+    -- Painted window themes; the player picks in the settings footer.
+    skins = { default = "ivy" },
     whatsNew = WHATS_NEW,
     about = {
         note = "WORKBENCH NOTES",

@@ -3,6 +3,9 @@
     <Script file="Core.lua"/>
     <Script file="UpdateReminders.lua"/>
     <Script file="Theme.lua"/>
+    <Script file="SkinArt.lua"/>
+    <Script file="Skin.lua"/>
+    <Script file="SkinLife.lua"/>
     <Script file="IconStyle.lua"/>
     <Script file="Masque.lua"/>
     <Script file="Widgets.lua"/>
@@ -54,4 +57,5 @@
     <Script file="Quiz_race.lua"/>
     <Script file="Quiz_winterveil.lua"/>
     <Script file="Quiz.lua"/>
+    <Script file="SkinSwap.lua"/>
 </Ui>

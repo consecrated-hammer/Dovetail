@@ -1745,4 +1745,27 @@ local function files(toc)
 end
 equal(files(NAME .. ".toc"), files(NAME .. "_Camelot.toc"), "both clients load the same files")
 
+-- Changing the theme rebuilds the pages, and the ones in use follow changes.
+do
+    local HC = ns.HammerCore
+    HC.Skin.Choose("ivy")
+    HC.Settings:Show()
+    local function everyPage(label)
+        for _, spec in ipairs(HC.Settings.order) do
+            HC.Settings:Show(spec.name)
+            for _, tab in ipairs(HC.Settings.pages[spec.name].tabs or {}) do HC.Settings:Show(spec.name, tab) end
+        end
+        equal(next(HC.Settings.errors), nil, "every page builds in " .. label)
+    end
+    everyPage("ivy")
+    local window, export = HC.Settings.window, ns.HiddenChanged
+    HC.Skin.Choose("forge"); everyPage("forge")
+    equal(HC.Settings.window ~= window, true, "settings are rebuilt")
+    equal(ns.HiddenChanged ~= export, true, "the new page follows hidden quests")
+    HC.Skin.Choose("ivy")
+    equal(HC.Settings.window, window, "changing back returns the first settings")
+    equal(ns.HiddenChanged, export, "whose page follows them again")
+    HC.Settings:Hide()
+end
+
 io.write("dovetail tests passed: " .. TOC .. "\n")
