@@ -100,9 +100,10 @@ ns.MIN_HEIGHT, ns.MAX_HEIGHT = 120, 800
 ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
-    { version = "1.6.0", date = "2026-12-30", items = {
+    { version = "1.6.0", date = "2026-12-31", items = {
         { title = "A nicer bit of joinery", text = "Dovetail's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window, or go Random for a new look every time. Your quest tracker looks the same as ever.", kind = "new" },
         { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", client = "forever", kind = "new" },
+        { title = "Fashionably late for Winter Veil", text = "Settings dress up in snow until 2 January, then your own theme comes back by itself. Bah humbug? Turn off Seasonal themes on Visibility.", kind = "new", page = "Visibility" },
     } },
     { version = "1.5.0", date = "2026-12-28", items = {
         { title = "How long's the wait?", text = "Finished before your party? Waiting on now shows how far along they are, like [7/8]." },

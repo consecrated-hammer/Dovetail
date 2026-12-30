@@ -2,7 +2,7 @@
 ## Title: Dovetail (WoW Forever)
 ## Author: consecrated-hammer
 ## Version: 1.6.0
-## X-ReleaseDate: 2026-12-30
+## X-ReleaseDate: 2026-12-31
 ## Notes: A collapsible quest list, under Zygor's guide window or on its own.
 ## AllowLoadGameType: camelot
 ## X-Curse-Project-ID: 1896335
