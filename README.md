@@ -1,15 +1,55 @@
 # Dovetail
 
-An addon for Retail and WoW Forever that docks a collapsible quest list to the bottom of
-Zygor's guide window, using Zygor's own colours and font. It's unofficial, and
-isn't made by, affiliated with or endorsed by Zygor. It doesn't include or
-change any of Zygor's files or guides. "Zygor" is their
-trademark, so keep it out of the addon's name and logo, and only use it to say
-what the addon works with.
+**A quest tracker that auto-docks to your Zygor guide window, but can stand alone too.**<br>_Two windows walk into a bar. One walks out._
 
-Zygor Guides Viewer is optional: under **Quest window** in
-settings, the list can have a movable window of its own, either always or
-whenever Zygor's is closed. Set to dock and with no Zygor, nothing shows. `Dovetail.toc` loads
+[![Retail](https://img.shields.io/badge/retail-supported-4c9a7a?style=flat-square)](https://www.curseforge.com/wow/addons/dovetail) [![WoW Forever](https://img.shields.io/badge/wow%20forever-supported-4c9a7a?style=flat-square)](https://www.curseforge.com/wow/addons/dovetail) [![Release](https://img.shields.io/github/v/release/consecrated-hammer/Dovetail?style=flat-square&color=4c9a7a&label=release)](https://github.com/consecrated-hammer/Dovetail/releases) [![License](https://img.shields.io/badge/license-GPL--3.0-4c9a7a?style=flat-square)](https://github.com/consecrated-hammer/Dovetail/blob/main/LICENSE.txt)
+
+[![Discord](https://img.shields.io/badge/discord-join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/z3xKxRygDc) [![GitHub](https://img.shields.io/badge/github-source-6e7681?style=flat-square&logo=github&logoColor=white)](https://github.com/consecrated-hammer/Dovetail) [![Buy Me a Coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-support-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/consecratedhammer)
+
+Questions, bugs or ideas? Come say hi on the [Consecrated Hammer Discord](https://discord.gg/z3xKxRygDc). Bug reports go in `#bug-reports`, or you can open a [GitHub issue](https://github.com/consecrated-hammer/Dovetail/issues).
+
+---
+
+Dovetail is a quest list for Retail and WoW Forever. It docks to Zygor's guide window and matches its colours and font, so the two look and move like one. No Zygor? It has a movable window of its own.
+
+It's an unofficial addon and isn't made by, affiliated with or endorsed by Zygor. It doesn't include or change any of Zygor's files or guides, and you'll need your own copy to dock to it.
+
+## What it does
+
+- **Docks or stands alone.** Sit it under Zygor's window, or give it its own window that you can move, resize and lock. It can swap between the two as Zygor opens and closes.
+- **Shows the quests you care about.** Your current zone, nearest first, to begin with. Filter to tracked quests or your guide step, and sort by distance, level, name or tracked order.
+- **Finds any quest**, past your filters. On WoW Forever that includes over 4,000 you may not have picked up yet. On Retail, Zygor's guides add more if you have them.
+- **Tells you what to keep.** On WoW Forever, item tooltips say whether a quest wants the item: Keep, Keep for later, Optional, Repeatable, Auctionable or Quests done.
+- **Follows your party.** A dot per person on each quest, and who still has some to go. Nobody else needs Dovetail for it to work.
+- **Handles the fiddly bits.** Quest item buttons, timed quests, pop-ups, and on Retail world quests and bonus objectives.
+
+## Getting started
+
+Open Zygor and the list is already there. Without Zygor, type `/dt standalone` to give it its own window. The gear in the list's header opens settings, and the ! beside it opens your quest log.
+
+**Theme**, at the bottom of the settings window, has twelve looks to choose from, or **Random**. On WoW Forever it starts matched to your race.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/dt` or `/dovetail` | Opens settings |
+| `/dt toggle` | Turns the list on or off |
+| `/dt standalone` | Switches between Zygor's window and its own |
+| `/dt search [words]` | Finds any quest |
+| `/dt collapse` | Collapses or expands the list |
+| `/dt all` | Switches between tracked and all quests |
+
+## Licence
+
+GPL v3, see [LICENSE.txt](https://github.com/consecrated-hammer/Dovetail/blob/main/LICENSE.txt).
+
+## Development
+
+"Zygor" is their trademark, so keep it out of the addon's name and logo, and only
+use it to say what the addon works with.
+
+`Dovetail.toc` loads
 on Retail and `Dovetail_Camelot.toc` on Forever; keep their file lists the same. Blizzard's quest
 sections go transparent rather than hidden, because Edit Mode manages them. If
 Ellesmere's quest tracker is running, the addon asks once whether to turn it
@@ -21,13 +61,10 @@ the pointer, and moves Blizzard's invisible pop-up blocks over their quests.
 None of it moves in combat, so opening the log and using a quest-starting item
 from the list wait until the fight ends.
 
-- `/dt` opens settings, `/dt toggle` turns the list on or off.
-- On Forever, item tooltips say whether to keep an item for a quest: Keep, Keep for later, Optional, Auctionable or Quests done, with the reasons underneath. Counts and the route come from Zygor's guides. Shift shows more. The switches are under Quests, Controls.
+- On Forever, item tooltips say whether to keep an item for a quest: Keep, Keep for later, Optional, Repeatable, Auctionable or Quests done, with the reasons underneath. Counts and the route come from Zygor's guides. Shift shows more. The switches are under Quests, Controls.
 - `/dt search [words]` finds any quest, past the filters, as does the magnifying glass in the header. Quests you haven't picked up come from Dovetail's own list on Forever, and from Zygor's guides on either client. The row under the search box narrows it to quests in your log, new ones, this zone, ones you can start now, or dungeon and raid quests. Zone and Dungeon work with nothing typed. Quests you've completed are listed last with a tick, and Done turns them off. The level and dungeon of quests you haven't picked up are only known on Forever.
-- `/dt standalone` switches between Zygor's window and its own.
-- `/dt collapse` collapses or expands the list, `/dt all` switches between tracked and all quests.
 
-## Files
+### Files
 
 | File | Job |
 | --- | --- |
@@ -45,7 +82,7 @@ from the list wait until the fight ends.
 | `Options.lua` | Settings pages |
 | `Setup.lua` | The one-time question about Ellesmere's tracker |
 
-## Party progress
+### Party progress
 
 Nobody else needs Dovetail: WoW says who has each quest, and its own party
 tooltip has their counts. `Party.lua` reads one quest every 0.2 seconds, or five
@@ -70,7 +107,7 @@ list leaves bonus objectives to it.
 Settings, commands and the minimap button come from HammerCore, vendored in
 `Libs/HammerCore`. Change it upstream and run `sync.py`; never edit the copy.
 
-## Forever quest list
+### Forever quest list
 
 Run `python3 tools/build_quests.py` before each release to refresh it, or add
 `--check` to see what would change. The quests come from
@@ -80,7 +117,7 @@ Run `python3 tools/build_quests.py` before each release to refresh it, or add
 [ForeverDB.net](https://foreverdb.net) (both GPL v3). Zygor's guides are only
 read in game and never copied into the addon.
 
-## Test and stage
+### Test and stage
 
 ```sh
 lua5.1 tests/test_dovetail.lua Dovetail.toc
