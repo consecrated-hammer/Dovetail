@@ -14,6 +14,9 @@ Dovetail is a quest list for Retail and WoW Forever. It docks to Zygor's guide w
 
 It's an unofficial addon and isn't made by, affiliated with or endorsed by Zygor. It doesn't include or change any of Zygor's files or guides, and you'll need your own copy to dock to it.
 
+<img src=".github/images/all-quests.png" alt="Every quest grouped by zone, docked under Zygor's guide" width="300">
+<img src=".github/images/zone-nearest.png" alt="Quests in this zone only, nearest first" width="300">
+
 ## What it does
 
 - **Docks or stands alone.** Sit it under Zygor's window, or give it its own window that you can move, resize and lock. It can swap between the two as Zygor opens and closes.
