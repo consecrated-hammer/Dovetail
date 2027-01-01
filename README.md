@@ -94,7 +94,7 @@ hides the numbers, the last known ones stay, dimmed. Parties only, not raids.
 
 - **Party dots:** one per person in party order. A ring is on it, full is done, faint grey doesn't have it.
 - **Party progress:** one line per objective. Automatic shows it on every quest with up to two others, and on the focused or last progressed quest with more.
-- **Show finished members:** adds anyone who's done, like 20/20, while you still have some to go.
+- **Show finished members:** adds anyone who's done, like 20/20. Someone seen ready to hand in who's then off the quest counts as handed in, until you leave the party, reload or finish the quest yourself.
 - **Waiting on:** who still has some to go once you're done, and how much.
 - **Share progress:** party members with Dovetail send each other their counts, so they're quicker and exact.
 

@@ -125,7 +125,7 @@ end
 -- Reads one quest again. True if anything changed.
 function Party:Read(questID)
     local roster, old = self:Roster(), self.cache[questID] or { people = {} }
-    local on, any, ask, locked = {}, false, false, ns.Share:Locked()
+    local on, handed, any, ask, locked = {}, {}, false, false, ns.Share:Locked()
     for _, one in ipairs(roster) do
         local has = C_QuestLog.IsUnitOnQuest and C_QuestLog.IsUnitOnQuest(one.unit, questID)
         if secret(has) then
@@ -133,14 +133,19 @@ function Party:Read(questID)
             has = was and was.on or false
         end
         on[one.full] = has and true or false
-        any = any or on[one.full]
+        -- Ready at the last look and off it now means they've handed it in,
+        -- unless they've only gone offline.
+        local was, online = old.people[one.full], UnitIsConnected and UnitIsConnected(one.unit)
+        local left = was and was.on and was.ready and (secret(online) or online ~= false)
+        handed[one.full] = not on[one.full] and was and (was.handed or left) and true or nil
+        any = any or on[one.full] or handed[one.full] or false
         ask = ask or on[one.full] and (locked or not ns.Share:For(one.full, questID))
     end
     local lines = ask and progress(questID, roster) or {}
     local new, key = { people = {}, list = {}, any = any }, {}
     for _, one in ipairs(roster) do
         local was, has = old.people[one.full], lines[one.full]
-        local person = { name = one.name, class = one.class, on = on[one.full] }
+        local person = { name = one.name, class = one.class, on = on[one.full], handed = handed[one.full] }
         if person.on then
             -- Their own word is best, unless messages are being held back.
             local told = ns.Share:For(one.full, questID)
@@ -160,7 +165,7 @@ function Party:Read(questID)
             end
         end
         new.people[one.full], new.list[#new.list + 1] = person, person
-        key[#key + 1] = ("%s:%s:%s:%s"):format(one.full, tostring(person.on), tostring(person.ready), tostring(person.stale))
+        key[#key + 1] = ("%s:%s:%s:%s:%s"):format(one.full, tostring(person.on), tostring(person.handed), tostring(person.ready), tostring(person.stale))
         for _, line in ipairs(person.lines or {}) do key[#key + 1] = line.stem .. (line.short or tostring(line.done)) end
     end
     new.key = table.concat(key, "|")
@@ -198,7 +203,7 @@ function Party:Standing(known, obj)
         if match and match.have and not match.done then
             out[#out + 1] = { name = person.name, class = person.class, stale = person.stale, short = match.short,
                 part = match.need > 0 and match.have / match.need or 0, order = #out }
-        elseif person.on and (person.ready or match and match.done) then
+        elseif person.handed or person.on and (person.ready or match and match.done) then
             -- The game drops the counts once someone's ready to hand in.
             done[#done + 1] = { name = person.name, class = person.class, stale = person.stale,
                 short = match and match.done and match.short or full(obj) }
@@ -216,11 +221,10 @@ local function painted(person)
     return colour and colour.colorStr and ("|c%s%s|r"):format(colour.colorStr, person.name) or person.name
 end
 
--- The one line for an objective, and a shorter one if that doesn't fit. Those
--- who are done are only worth a mention while the player isn't.
+-- The one line for an objective, and a shorter one if that doesn't fit.
 function Party:Line(known, obj)
     local behind, done = self:Standing(known, obj)
-    if obj.state ~= "open" or not ns.db.partyDone then done = {} end
+    if not ns.db.partyDone then done = {} end
     if #behind + #done == 0 then return nil end
     local stale = false
     for _, list in ipairs({ behind, done }) do
@@ -325,6 +329,23 @@ function Party:Waiting(known)
     return one .. all .. ", " .. painted(out[2]) .. left(out[2]), many, stale
 end
 
+-- For a quest that's ready to hand in with nobody known to be short: who else is done.
+function Party:Finished(known)
+    local out, stale = {}, false
+    for _, person in ipairs(known.list) do
+        if person.handed or person.on and person.ready then
+            out[#out + 1] = person
+            stale = stale or person.stale or false
+        end
+    end
+    if #out == 0 then return nil end
+    local many = #out .. " done"
+    if #out > 2 then return many, nil, stale end
+    local function say(person) return painted(person) .. (person.handed and " handed in" or " ready") end
+    if #out == 1 then return say(out[1]), nil, stale end
+    return say(out[1]) .. " · " .. say(out[2]), many, stale
+end
+
 -- With three or more others, Automatic keeps the lines to the focused quest and
 -- the last one you got somewhere with. Everything else still has its dots.
 function Party:Lines(quest, focus)
@@ -361,6 +382,14 @@ function Party:Step()
         return had
     end
     local list, changed = ns.Quests.list or {}, false
+    -- Once the player's off a quest, who handed it in is old news if it comes round again.
+    if cursor >= #list and C_QuestLog.IsOnQuest then
+        for id, known in pairs(self.cache) do
+            if not C_QuestLog.IsOnQuest(id) then
+                for _, person in ipairs(known.list or {}) do person.handed = nil end
+            end
+        end
+    end
     for _ = 1, math.min(#list, self.hurry > 0 and 5 or 1) do
         cursor = cursor % #list + 1
         self.hurry = math.max(0, self.hurry - 1)

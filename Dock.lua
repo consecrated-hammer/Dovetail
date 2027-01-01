@@ -1003,10 +1003,11 @@ end
 local function paintDots(row, known)
     for i, person in ipairs(known.list) do
         local dot = row.dots[i]
-        local c = person.on and person.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[person.class]
+        local on = person.on or person.handed
+        local c = on and person.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[person.class]
         dot:SetTexture(MEDIA .. (person.on and not person.ready and "Ring" or "Dot"))
         dot:SetSize(DOT, DOT)
-        dot:SetVertexColor(c and c.r or 0.6, c and c.g or 0.6, c and c.b or 0.6, not person.on and 0.3 or person.stale and 0.55 or 1)
+        dot:SetVertexColor(c and c.r or 0.6, c and c.g or 0.6, c and c.b or 0.6, not on and 0.3 or person.stale and 0.55 or 1)
         dot:Show()
     end
 end
@@ -1194,8 +1195,13 @@ function Dock:Layout(quests)
                     end
                 end
             end
-            if party and quest.complete and ns.db.partyWaiting and not shut then
+            if party and quest.complete and not shut then
                 local said, shorter, stale = ns.Party:Waiting(party)
+                if said and not ns.db.partyWaiting then
+                    said = nil
+                elseif not said and lines and ns.db.partyDone then
+                    said, shorter, stale = ns.Party:Finished(party)
+                end
                 if said then y = partyRow(quest, said, shorter, stale, icon and indent or PAD + 8, y, math.max(7, size - 1)) end
             end
         end

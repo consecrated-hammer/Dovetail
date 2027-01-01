@@ -1377,7 +1377,7 @@ do
 
         -- Finished already, while the player isn't
         reset(A); has(1, "Ann", "Wolves slain: 8/8", "Report: 1/1"); read()
-        sees("- Wolves slain: 3/8|Ann 8/8|", "someone who's done"); misses("Ann 1/1", "not on one we've done too")
+        sees("- Wolves slain: 3/8|Ann 8/8|", "someone who's done"); sees("- Report|Ann 1/1", "on one we've done too")
         ns.db.partyDone = false; S:Render(); misses("Ann", "optional"); ns.db.partyDone = true
         reset(A); has(1, "Ann", "Ready for turn-in"); read(); sees("- Wolves slain: 3/8|Ann 8/8|", "even once the game drops their counts")
         reset(A, B); has(1, "Ann", "Wolves slain: 8/8"); has(1, BO, "Wolves slain: 2/8"); read()
@@ -1388,6 +1388,24 @@ do
         ns.db.partyProgress = "always"; read(); sees("|3 done|", "a crowd is counted")
         reset(A, B, C); has(1, "Ann", "Wolves slain: 8/8"); has(1, BO, "Wolves slain: 8/8"); has(1, "Cy", "Wolves slain: 1/8")
         read(); sees("Cy 1/8 " .. two .. " 2 done|", "beside the one behind"); ns.db.partyProgress = "auto"
+
+        -- Handed in isn't the same as never having had it
+        do
+            local online, mine, realOnline = true, true, UnitIsConnected
+            UnitIsConnected = function() return online end
+            reset(A); has(1, "Ann", "Ready for turn-in"); has(2, "Ann", "Ready for turn-in"); read()
+            sees("- Ready for turn-in|Ann ready|", "both ready")
+            onQuest, said = {}, {}; read()
+            sees("- Wolves slain: 3/8|Ann 8/8|", "still there once it's handed in"); equal(dots("[5] Wolves"), "full   ", "and still a full dot")
+            sees("- Ready for turn-in|Ann handed in|", "and says so when we're ready")
+            ns.db.partyDone = false; S:Render(); misses("Ann", "optional too"); ns.db.partyDone = true
+            C_QuestLog.IsOnQuest = function() return mine end; read(); sees("Ann 8/8", "while we're on it")
+            mine = false; read(); read(); misses("Ann", "but not the next time round"); C_QuestLog.IsOnQuest = nil
+            inGroup = false; tick(); inGroup = true
+            has(1, "Ann", "Wolves slain: 2/8"); read(); onQuest, said = {}, {}; read(); misses("Ann", "dropped before it was done")
+            has(1, "Ann", "Ready for turn-in"); read(); online, onQuest, said = false, {}, {}; read(); misses("Ann", "offline isn't handed in")
+            online = true; read(); misses("Ann", "nor is coming back"); UnitIsConnected = realOnline
+        end
 
         -- Four others: Automatic picks its quests
         reset(A, B, C, D); for i, name in ipairs({ "Ann", BO, "Cy", "Di" }) do has(1, name, "Wolves slain: " .. i .. "/8") end
@@ -1462,7 +1480,7 @@ do
             -- Theirs beats the tooltip
             sees("Ann 1/8", "the game's count until they say")
             hear("1Q1p6/8,0/1"); wait(2); sees("Ann 6/8", "then their own"); sees("- Report|Ann 0/1", "with what the game doesn't count")
-            sent(); hear("1Q1p7/8,1/1"); wait(1); sees("Ann 7/8", "as it happens"); misses("Ann 1/1", "and done is done")
+            sent(); hear("1Q1p7/8,1/1"); wait(1); sees("Ann 7/8", "as it happens"); sees("Ann 1/1", "and done is done")
             equal(dots("[5] Wolves"), "ring   ", "still going"); hear("1Q1r8/8,1/1"); wait(1); equal(dots("[5] Wolves"), "full   ", "until they're ready")
             hear("1Q1x"); wait(1); sees("Ann 1/8", "without it, the game's again")
             hear("1Q1p6/8,0/1"); locked = true; wait(1); sees("Ann 1/8", "held back, the game's is newer")
