@@ -7,6 +7,8 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-01
+
 - **20/20, show-off.** In a party, you can now see who's finished each objective, like `Thrall 20/20`. It stays there after they've handed the quest in. Turn it off with **Show finished members** under Quests, Display.
 
 ## [1.6.0] - 2026-12-31
