@@ -196,8 +196,10 @@ local function displayTab(panel, y)
     end
     _, y = UI.Header(panel, "Party", y)
     y = check(panel, y, "Party dots", "A dot each, filled once they're done.", "partyDots")
-    y = choice(panel, y, "Party progress", "Who's behind. Automatic trims it in bigger parties.", "partyProgress",
+    y = choice(panel, y, "Party progress", "How they're going. Automatic trims it in bigger parties.", "partyProgress",
         { "auto", "always", "tooltip", "off" }, { "Automatic", "Always", "Tooltip only", "Off" })
+    y, row = check(panel, y, "Show finished members", "Like 20/20, while you've still got some to go. Needs Party progress.", "partyDone")
+    needs(panel, function() return ns.db.partyProgress == "auto" or ns.db.partyProgress == "always" end, row)
     y = check(panel, y, "Waiting on", "Who isn't done when you are.", "partyWaiting")
     y = check(panel, y, "Share progress", "Swaps it with others who have Dovetail.", "partyShare")
     _, y = UI.Header(panel, "Icons", y)
@@ -205,7 +207,7 @@ local function displayTab(panel, y)
     y, row = slider(panel, y, "Icon size", "20 matches Blizzard's list. Needs Quest icons.", "iconSize", 12, 32, 1)
     needs(panel, "icons", row)
     return reset(panel, y, "display", { "textSize", "showLevel", "difficultyColour", "showDistance", "guideMark", "collapseObjectives", "openStarted", "hideFinished",
-        "progressColour", "progressBars", "completeFlash", "completeSound", "worldTime", "partyDots", "partyProgress", "partyWaiting", "partyShare", "icons", "iconSize" })
+        "progressColour", "progressBars", "completeFlash", "completeSound", "worldTime", "partyDots", "partyProgress", "partyDone", "partyWaiting", "partyShare", "icons", "iconSize" })
 end
 
 local function controlsTab(panel, y)

@@ -7,6 +7,8 @@ and Dovetail uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- **20/20, show-off.** In a party, you can now see who's already finished an objective you're still working on, like `Thrall 20/20`. Turn it off with **Show finished members** under Quests, Display.
+
 ## [1.6.0] - 2026-12-31
 
 - **A nicer bit of joinery.** Dovetail's settings come in twelve themes: Ivy, Moonwell, Stable, Forge, Crypt, Tusk, Castle, Cog, Voodoo, Totem, Zephyr, and Plain for the minimalists. Switch whenever you like from **Theme** at the bottom of the window, or pick **Random** for a new look every time you open it. Your quest tracker looks the same as ever.

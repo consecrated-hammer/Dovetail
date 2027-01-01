@@ -56,6 +56,7 @@ ns.DEFAULTS = {
     showDistance = false,     -- yards, beside the title
     partyDots = true,         -- who's on each quest, and who's done
     partyProgress = "auto",   -- auto | always | tooltip | off
+    partyDone = true,         -- their full count too, while you've some to go
     partyWaiting = true,      -- says when you're done and someone else isn't
     partyShare = true,        -- swaps progress with others who have Dovetail
     progressColour = true,
@@ -100,6 +101,9 @@ ns.MIN_HEIGHT, ns.MAX_HEIGHT = 120, 800
 ns.MIN_WIDTH, ns.MAX_WIDTH = 200, 600
 
 local WHATS_NEW = {
+    { version = "1.7.0", date = "2027-01-01", items = {
+        { title = "20/20, show-off", text = "Party progress now shows who's already finished an objective you're still working on, like Thrall 20/20.", page = "Quests" },
+    } },
     { version = "1.6.0", date = "2026-12-31", items = {
         { title = "A nicer bit of joinery", text = "Dovetail's settings come in twelve themes, from leafy Ivy to gnomish Cog. Pick one from Theme at the bottom of the window, or go Random for a new look every time. Your quest tracker looks the same as ever.", kind = "new" },
         { title = "Home colours", text = "Your window starts in your race's own theme, such as Moonwell for night elves or Zephyr for Skyborne. Any theme you pick replaces it.", client = "forever", kind = "new" },

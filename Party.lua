@@ -176,9 +176,17 @@ function Party:For(quest)
     return known.any and known or nil
 end
 
--- Those who haven't finished an objective, furthest behind first.
-function Party:Behind(known, obj)
-    local out, want = {}, stem(obj.text)
+-- A finished count in the same style as ours, such as 20/20 or 100%.
+local function full(obj)
+    local _, need, short = count(plain(obj.text))
+    if not need then return "done" end
+    return short:find("%", 1, true) and "100%" or need .. "/" .. need
+end
+
+-- Those who haven't finished an objective, furthest behind first, then those
+-- who have, in party order.
+function Party:Standing(known, obj)
+    local out, done, want = {}, {}, stem(obj.text)
     for _, person in ipairs(known.list) do
         local match
         for _, line in ipairs(person.on and person.lines or {}) do
@@ -190,13 +198,17 @@ function Party:Behind(known, obj)
         if match and match.have and not match.done then
             out[#out + 1] = { name = person.name, class = person.class, stale = person.stale, short = match.short,
                 part = match.need > 0 and match.have / match.need or 0, order = #out }
+        elseif person.on and (person.ready or match and match.done) then
+            -- The game drops the counts once someone's ready to hand in.
+            done[#done + 1] = { name = person.name, class = person.class, stale = person.stale,
+                short = match and match.done and match.short or full(obj) }
         end
     end
     table.sort(out, function(a, b)
         if a.part ~= b.part then return a.part < b.part end
         return a.order < b.order
     end)
-    return out
+    return out, done
 end
 
 local function painted(person)
@@ -204,16 +216,30 @@ local function painted(person)
     return colour and colour.colorStr and ("|c%s%s|r"):format(colour.colorStr, person.name) or person.name
 end
 
--- The one line for an objective, and a shorter one if that doesn't fit.
+-- The one line for an objective, and a shorter one if that doesn't fit. Those
+-- who are done are only worth a mention while the player isn't.
 function Party:Line(known, obj)
-    local behind = self:Behind(known, obj)
-    if #behind == 0 then return nil end
-    local first, stale = behind[1], false
-    for _, person in ipairs(behind) do stale = stale or person.stale end
-    local one = painted(first) .. " " .. first.short
-    if #behind == 1 then return one, nil, stale end
+    local behind, done = self:Standing(known, obj)
+    if obj.state ~= "open" or not ns.db.partyDone then done = {} end
+    if #behind + #done == 0 then return nil end
+    local stale = false
+    for _, list in ipairs({ behind, done }) do
+        for _, person in ipairs(list) do stale = stale or person.stale or false end
+    end
+    local function say(person) return painted(person) .. " " .. person.short end
+    local finished = #done .. " done"
+    if #behind == 0 then
+        if #done == 1 then return say(done[1]), nil, stale end
+        if #done == 2 then return say(done[1]) .. " · " .. say(done[2]), finished, stale end
+        return finished, nil, stale
+    end
+    local one = say(behind[1])
+    if #behind == 1 then
+        if #done == 0 then return one, nil, stale end
+        return one .. " · " .. (#done == 1 and say(done[1]) or finished), #done == 1 and one .. " · " .. finished or one, stale
+    end
     local many = ("%d behind · lowest %s"):format(#behind, one)
-    if #behind == 2 then return one .. " · " .. painted(behind[2]) .. " " .. behind[2].short, many, stale end
+    if #behind == 2 then return one .. " · " .. say(behind[2]), many, stale end
     return many, nil, stale
 end
 

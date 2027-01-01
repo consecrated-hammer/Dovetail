@@ -1375,6 +1375,20 @@ do
         reset(A); has(1, "Ann", "Wolves slain: 8/8", "Report"); read(); equal(dots("[5] Wolves"), "ring   ", "no count, so not assumed done")
         said[1][3].leftColor = { r = 0.5, g = 0.5, b = 0.5 }; read(); equal(dots("[5] Wolves"), "full   ", "until the game greys it out")
 
+        -- Finished already, while the player isn't
+        reset(A); has(1, "Ann", "Wolves slain: 8/8", "Report: 1/1"); read()
+        sees("- Wolves slain: 3/8|Ann 8/8|", "someone who's done"); misses("Ann 1/1", "not on one we've done too")
+        ns.db.partyDone = false; S:Render(); misses("Ann", "optional"); ns.db.partyDone = true
+        reset(A); has(1, "Ann", "Ready for turn-in"); read(); sees("- Wolves slain: 3/8|Ann 8/8|", "even once the game drops their counts")
+        reset(A, B); has(1, "Ann", "Wolves slain: 8/8"); has(1, BO, "Wolves slain: 2/8"); read()
+        sees("Bo 2/8 " .. two .. " Ann 8/8|", "after anyone behind"); wide = 9999; S:Render(); sees("Bo 2/8 " .. two .. " 1 done|", "or shorter"); wide = 0
+        reset(A, B); has(1, "Ann", "Wolves slain: 8/8"); has(1, BO, "Ready for turn-in"); read()
+        sees("Ann 8/8 " .. two .. " Bo 8/8|", "both done"); wide = 9999; S:Render(); sees("|2 done|", "or how many"); wide = 0
+        reset(A, B, C); for _, name in ipairs({ "Ann", BO, "Cy" }) do has(1, name, "Wolves slain: 8/8") end
+        ns.db.partyProgress = "always"; read(); sees("|3 done|", "a crowd is counted")
+        reset(A, B, C); has(1, "Ann", "Wolves slain: 8/8"); has(1, BO, "Wolves slain: 8/8"); has(1, "Cy", "Wolves slain: 1/8")
+        read(); sees("Cy 1/8 " .. two .. " 2 done|", "beside the one behind"); ns.db.partyProgress = "auto"
+
         -- Four others: Automatic picks its quests
         reset(A, B, C, D); for i, name in ipairs({ "Ann", BO, "Cy", "Di" }) do has(1, name, "Wolves slain: " .. i .. "/8") end
         focus, Party.latest = 0, nil; read(); misses("behind", "a full party keeps to its dots"); equal(dots("[5] Wolves"), "ring ring ring ring", "all four")
